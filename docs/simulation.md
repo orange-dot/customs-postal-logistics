@@ -15,8 +15,8 @@ and
 [ADR 0041](adrs/0041-use-go-for-non-production-simulators.md).
 ADR 0038's partial supersession of ADRs 0034, 0035, and 0037 is recorded in the
 [ADR index](adrs/index.md). This is an implementation contract. The bounded
-Slice 1 conveyor plant, independent probe, Docker protocol lane, and evidence
-validator now exist; the broader emulator catalogue, Center Runtime integration,
+Slice 1 conveyor plant, independent probe, Center Runtime integration, Podman
+protocol lane, and evidence validator now exist; the broader emulator catalogue,
 Kubernetes profile, and web console do not.
 
 ## Purpose
@@ -227,13 +227,22 @@ Private real-world fixtures and protocol captures never enter a public bundle.
 ## Current implementation status
 
 The standalone Slice 1 conveyor plant, independent Modbus probe, evidence
-validator, and Docker protocol lane are implemented. Their canonical gate is:
+validator, and protocol lane are implemented. Their canonical simulator gate
+is:
 
 ```bash
 python3 scripts/run_simulator_gate.py
 ```
 
-This closes only the simulator-ready Gate S. It does not run Center Runtime and
-does not establish `SIM-013` or Slice 1 acceptance. The planned acceptance
-command and its two product-integration evidence lanes remain specified in the
-backlog; that command does not exist yet.
+That command closes only the simulator-ready Gate S. The real Center Runtime
+integration and `SIM-013` acceptance are exercised separately with:
+
+```bash
+python3 scripts/run_slice.py --slice 1
+```
+
+The reviewed `slice1-gate-20260810T210633Z` execution contains two stable
+virtual-time replays and one wall-clock Modbus TCP run under Podman Compose.
+All six Slice 1 invariants pass. The evidence remains explicitly limited to
+the synthetic conveyor profile; it does not establish production equipment,
+customs, postal, Core, throughput, or hardware-safety claims.

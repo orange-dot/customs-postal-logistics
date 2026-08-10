@@ -1,0 +1,112 @@
+services:
+  plant:
+    build:
+      context: ../..
+      dockerfile: simulator/Dockerfile
+    command:
+      - --profile
+      - /contracts/synthetic-conveyor-v1.json
+      - --scenario
+      - /plant-scenario.json
+      - --run-id
+      - ${SIM_RUN_ID:?SIM_RUN_ID is required}
+      - --artifacts
+      - /artifacts/components/plant
+      - --modbus-address
+      - 0.0.0.0:1502
+      - --control-address
+      - 0.0.0.0:18080
+      - --environment
+      - simulation
+      - --lane
+      - docker-centre-protocol
+    volumes:
+      - ../../contracts/simulation:/contracts:ro,z
+      - ${SIM_PLANT_SCENARIO_PATH:?SIM_PLANT_SCENARIO_PATH is required}:/plant-scenario.json:ro,z
+      - ${SIM_ARTIFACTS_PATH:?SIM_ARTIFACTS_PATH is required}:/artifacts:z
+    networks:
+      - slice1
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/plantd", "healthcheck", "--url", "http://127.0.0.1:18080/health/ready"]
+      interval: 250ms
+      timeout: 1s
+      retries: 40
+      start_period: 1s
+    stop_grace_period: 8s
+
+  center-runtime:
+    build:
+      context: ../..
+      dockerfile: CenterRuntime.Dockerfile
+    environment:
+      CPL_ENVIRONMENT: simulation
+      CPL_CENTER_PROFILE: synthetic-conveyor-v1
+      CPL_MODBUS_HOST: plant
+      CPL_MODBUS_PORT: "1502"
+      CPL_MODBUS_UNIT_ID: "1"
+      CPL_OPERATION_TIMEOUT_MS: "200"
+      CPL_LISTEN_URL: http://0.0.0.0:18081
+      CPL_COMPONENT_ARTIFACTS: /artifacts/components/center
+      CPL_SIMULATION_RUN_ID: ${SIM_RUN_ID:?SIM_RUN_ID is required}
+    depends_on:
+      plant:
+        condition: service_healthy
+    volumes:
+      - ${SIM_ARTIFACTS_PATH:?SIM_ARTIFACTS_PATH is required}:/artifacts:z
+    networks:
+      - slice1
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/center/CenterRuntime.Host", "healthcheck", "--url", "http://127.0.0.1:18081/health/ready"]
+      interval: 250ms
+      timeout: 1s
+      retries: 60
+      start_period: 1s
+    stop_grace_period: 8s
+
+  coordinator:
+    build:
+      context: ../..
+      dockerfile: CenterRuntime.Dockerfile
+    entrypoint: ["/app/coordinator/Slice1Acceptance"]
+    command:
+      - --mode
+      - docker
+      - --scenario
+      - /scenario.json
+      - --artifacts
+      - /artifacts
+      - --run-id
+      - ${SIM_RUN_ID:?SIM_RUN_ID is required}
+      - --center-url
+      - http://center-runtime:18081
+      - --plant-control-url
+      - http://plant:18080
+    depends_on:
+      plant:
+        condition: service_healthy
+      center-runtime:
+        condition: service_healthy
+    volumes:
+      - ${SIM_SCENARIO_PATH:?SIM_SCENARIO_PATH is required}:/scenario.json:ro,z
+      - ${SIM_ARTIFACTS_PATH:?SIM_ARTIFACTS_PATH is required}:/artifacts:z
+    networks:
+      - slice1
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  slice1:
+    internal: true

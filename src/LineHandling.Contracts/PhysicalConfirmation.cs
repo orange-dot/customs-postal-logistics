@@ -1,8 +1,8 @@
 namespace CustomsPostalLogistics.LineHandling.Contracts;
 
 public sealed record PhysicalConfirmation(
-    string ConfirmationId,
-    string TransitId,
-    string ObservedDestination,
-    string PhysicalEventId,
+    ConfirmationId ConfirmationId,
+    TransitId TransitId,
+    LineDestination ObservedDestination,
+    PhysicalEventId PhysicalEventId,
     DateTimeOffset ConfirmedAt);

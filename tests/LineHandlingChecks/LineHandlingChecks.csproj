@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LineHandling.Contracts/LineHandling.Contracts.csproj" />
+    <ProjectReference Include="../../src/LineHandling.Runtime/LineHandling.Runtime.csproj" />
+    <ProjectReference Include="../../src/LineHandling.Modbus/LineHandling.Modbus.csproj" />
+    <ProjectReference Include="../../src/CenterRuntime.Host/CenterRuntime.Host.csproj" />
+  </ItemGroup>
+</Project>

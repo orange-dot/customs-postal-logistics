@@ -216,6 +216,34 @@ def validate_slice_1_backlog(errors: list[str]) -> None:
                 f"missing required contract text {required!r}"
             )
 
+    implemented_paths = (
+        "src/LineHandling.Runtime/LineHandling.Runtime.csproj",
+        "src/LineHandling.Modbus/LineHandling.Modbus.csproj",
+        "tests/LineHandlingChecks/LineHandlingChecks.csproj",
+        "tests/Slice1Acceptance/Slice1Acceptance.csproj",
+        "scenarios/slice/SIM-013-modbus-reconnect-stale-state.json",
+        "deploy/slice1/compose.yaml",
+        "scripts/run_slice.py",
+        "scripts/slice_evidence.py",
+    )
+    for relative in implemented_paths:
+        if not (ROOT / relative).is_file():
+            errors.append(f"Slice 1 completion references missing {relative}")
+
+    stale_claims = (
+        "Center Runtime line-control implementation remains intentionally unstarted",
+        "The command does not exist yet",
+        "that command does not exist yet",
+    )
+    for document in (README, SIMULATION_BASELINE, SLICE_1_BACKLOG):
+        document_text = document.read_text(encoding="utf-8")
+        for stale in stale_claims:
+            if stale in document_text:
+                errors.append(f"{document.relative_to(ROOT)}: stale Slice 1 claim {stale!r}")
+
+    if "Status: Complete — Gates C, S, R, and A closed" not in text:
+        errors.append("docs/backlog/implementation-slice-1.md: Slice 1 is not marked complete")
+
     readme = README.read_text(encoding="utf-8")
     expected_link = (
         "[Implementation Slice 1 backlog]"

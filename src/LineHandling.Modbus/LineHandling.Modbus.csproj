@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../LineHandling.Contracts/LineHandling.Contracts.csproj" />
+    <ProjectReference Include="../LineHandling.Runtime/LineHandling.Runtime.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 # Implementation Slice 1 Backlog: Simulator-First Conveyor Control
 
-Status: In progress — Gate S closed; Gates R and A open (2026-08-10)
+Status: Complete — Gates C, S, R, and A closed (2026-08-10)
 
 This is the first executable delivery slice for the successor repository. It
 is governed by
@@ -11,16 +11,23 @@ change the broader import-first business roadmap.
 
 - Gate C (`S1-001`–`S1-006`): **complete**.
 - Gate S (`S1-101`–`S1-108`): **pass**. The latest reviewed local run is
-  `simulator-gate-20260810T140108Z`, with six stable virtual-time executions
-  and three validated Docker Modbus protocol executions.
-- Gate R (`S1-201`–`S1-206`): **planned and intentionally not started**. The
-  Center Runtime project is only a non-behavioural scaffold.
-- Gate A (`S1-301`–`S1-307`): **planned**.
+  `simulator-gate-20260810T210329Z`, with six stable virtual-time executions
+  and three validated Podman Compose Modbus protocol executions.
+- Gate R (`S1-201`–`S1-206`): **complete**. The real Center Runtime host,
+  typed Modbus TCP adapter, single-writer line state machine, persistence,
+  reconciliation, and contract/architecture checks are implemented.
+- Gate A (`S1-301`–`S1-307`): **pass**. The reviewed run is
+  `slice1-gate-20260810T210633Z`, containing two stable virtual-time
+  executions and one Podman Compose Modbus protocol execution. All six
+  `SIM-013` invariants pass and both lanes agree on the sole physical
+  confirmation for `transit-final`.
 
 The simulator gate is reproducible with
-`python3 scripts/run_simulator_gate.py`. Run bundles remain under the ignored
-`artifacts/simulation/` tree; gate-level logs and summaries remain under the
-ignored `artifacts/simulator-gate/` tree. Neither is source-controlled.
+`python3 scripts/run_simulator_gate.py`; the complete slice is reproducible
+with `python3 scripts/run_slice.py --slice 1`. Run bundles remain under the
+ignored `artifacts/simulation/` tree; gate-level logs and summaries remain
+under the ignored `artifacts/simulator-gate/` and `artifacts/slice1-gate/`
+trees. None is source-controlled.
 
 ## Outcome
 
@@ -148,9 +155,8 @@ exist before it; Center Runtime behaviour or its Modbus client may not.
 
 ## Backlog
 
-All items started `Planned`. The current exceptions are the completed Gate C
-and Gate S items recorded above. An item becomes `Ready` only when every
-dependency and the applicable gate is complete.
+All `S1-001` through `S1-307` items in this backlog are complete. The tables
+retain their dependency and acceptance definitions as the review record.
 
 ### Contract and proof foundation
 
@@ -207,17 +213,17 @@ Completing `S1-201` through `S1-206` closes Gate R.
 
 `S1-301` through `S1-307` close Gate A and the implementation slice.
 
-## Target canonical command
+## Canonical command
 
-The command does not exist yet. `S1-305` must introduce this repository-root
-acceptance path:
+`S1-305` provides this repository-root acceptance path:
 
 ```bash
 python3 scripts/run_slice.py --slice 1
 ```
 
-It must run the same checked-in `SIM-013` scenario through the virtual-time
-in-process lane and the Docker centre Modbus protocol lane. Each execution has
+It runs the same checked-in `SIM-013` scenario through the virtual-time
+in-process lane and the Docker-centre-labelled Modbus protocol lane, executed
+with Podman Compose. Each execution has
 its own `SimulationRunId` and complete directory under
 `artifacts/simulation/<SimulationRunId>/`; the command must not merge their
 timelines or clock claims.
@@ -235,8 +241,9 @@ complete bundle contains:
 - component log files or durable references; and
 - `summary.md` with intended baseline, latest result, and remaining unknowns.
 
-Until `S1-305` exists and both referenced bundles pass validation, Slice 1
-acceptance remains **open** and `SIM-013` must not be reported as passing.
+The reviewed `slice1-gate-20260810T210633Z` summary references both virtual
+bundles and the protocol bundle. Each validates independently; Slice 1
+acceptance is **closed**.
 
 ## Remaining unknowns after Slice 1
 

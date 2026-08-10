@@ -1,12 +1,12 @@
-# Slice 1 Go Modbus Selection
+# Slice 1 Modbus Selection
 
 Status: Selected (2026-08-10)
 
 ## Boundary
 
-Slice 1 needs a Modbus TCP server for the synthetic plant and an independent
-client for the standalone conformance probe. The product-side client remains a
-later S1-2xx decision and is not selected here.
+Slice 1 needs a Modbus TCP server for the synthetic plant, an independent
+client for the standalone conformance probe, and a product-side Center Runtime
+client behind the typed field-I/O port.
 
 ## Result
 
@@ -20,6 +20,11 @@ later S1-2xx decision and is not selected here.
   connection reuse, timeout configuration, and a BSD-3-Clause license.
 - `github.com/things-go/go-modbus` is rejected because its upstream repository
   is archived and explicitly unmaintained.
+- The Center Runtime client uses .NET `TcpClient`, `NetworkStream`, and bounded
+  binary parsing behind `IConveyorFieldIo`. It keeps Modbus addresses out of
+  domain types and maps timeout, disconnect, protocol exception, malformed
+  response, and caller cancellation to distinct typed outcomes. This small
+  six-function-code surface did not justify another product dependency.
 
 The plant server supports function codes 0x01, 0x02, 0x03, 0x04, 0x05, and
 0x06 only. Unsupported functions, addresses, quantities, and values return

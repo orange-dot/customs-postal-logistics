@@ -1,8 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../LineHandling.Contracts/LineHandling.Contracts.csproj" />
+    <ProjectReference Include="../LineHandling.Runtime/LineHandling.Runtime.csproj" />
+    <ProjectReference Include="../LineHandling.Modbus/LineHandling.Modbus.csproj" />
   </ItemGroup>
 </Project>

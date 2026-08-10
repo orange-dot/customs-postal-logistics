@@ -63,14 +63,17 @@ The broader product remains docs-first. Accepted decisions describe required
 implementation and proof boundaries; only components explicitly named below
 are executable claims.
 
-The first delivery slice is simulator-first conveyor control. Its standalone
-Conveyor Plant Simulator and conformance gate are implemented and Gate S is
-closed; Center Runtime line-control implementation remains intentionally
-unstarted behind that gate.
+The first delivery slice is simulator-first conveyor control. Gates C, S, R,
+and A are closed. The executable scope now includes the standalone Conveyor
+Plant Simulator, the real Center Runtime Line Handling state machine, its
+Modbus TCP client, the in-process proof lane, and the Podman Compose protocol
+lane. This does not extend the implementation claim to customs, postal, or
+Network Core behaviour.
 
 The non-production plant, independent probe, and simulator evidence tools are
-implemented in the separately pinned Go module under `simulator/`; product
-contracts and product hosts remain on the pinned .NET toolchain.
+implemented in the separately pinned Go module under `simulator/`. Product
+contracts, the functional line-control core, object-oriented I/O shell, host,
+and Modbus adapter use the pinned .NET 11 preview toolchain.
 
 Validate the closed baseline with:
 
@@ -91,9 +94,23 @@ Run the standalone simulator-ready gate from the repository root with:
 python3 scripts/run_simulator_gate.py
 ```
 
-The gate requires the pinned .NET SDK, Go 1.26.5, and Docker Compose (or the
-compatible Podman Compose wrapper). If Go is not on `PATH`, pass its executable
-with `--go /path/to/go` or set `SIMULATOR_GO`.
+The standalone gate requires the pinned .NET SDK, Go 1.26.5, and Podman
+Compose. If Go is not on `PATH`, pass its executable with `--go /path/to/go`
+or set `SIMULATOR_GO`.
+
+Run the complete Slice 1 acceptance gate from the repository root with:
+
+```bash
+python3 scripts/run_slice.py --slice 1
+```
+
+This command runs two deterministic virtual-time replays and one real Modbus
+TCP lane under Podman Compose, validates every evidence bundle, compares the
+domain outcomes, and rejects production use of the synthetic profile. When a
+host Go executable is absent, it extracts the pinned Go 1.26.5 toolchain from
+the Podman image into a temporary directory for `test`, race, and vet checks.
+The reviewed passing execution is `slice1-gate-20260810T210633Z`; its ignored
+summary is under `artifacts/slice1-gate/`.
 
 ## Evidence boundary
 

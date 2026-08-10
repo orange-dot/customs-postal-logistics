@@ -252,6 +252,16 @@ The physical simulation boundary is:
 
 `Center Runtime → Modbus TCP → Conveyor Plant Simulator`
 
+Slice 1 implements this boundary. `LineHandling.Runtime` contains the pure
+line-state decisions and a bounded single-reader controller;
+`LineHandling.Modbus` contains the cancellable TCP adapter; and
+`CenterRuntime.Host` supplies validated configuration, resource lifetimes,
+health, snapshots, and attributed evidence I/O. Neither product project
+references simulator code. The canonical acceptance path is
+`python3 scripts/run_slice.py --slice 1`; its local protocol composition is
+executed directly with Podman Compose while retaining the reviewed
+Docker-centre evidence-lane name.
+
 The real Center Runtime remains the system under test and owns line-control
 sequencing. Its adapter is the Modbus TCP client/master; the plant is the
 server/slave and exposes only synthetic field I/O. The plant uses typed

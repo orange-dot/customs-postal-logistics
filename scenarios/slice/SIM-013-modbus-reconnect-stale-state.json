@@ -1,0 +1,31 @@
+{
+  "scenarioId": "SIM-013",
+  "schemaVersion": "1",
+  "description": "The real Center Runtime rejects protocol success as physical truth, fails closed across write rejection, stale state, disconnect, and plant restart, then confirms one fresh correlated transit.",
+  "seed": 1013,
+  "profileId": "synthetic-conveyor-v1",
+  "stepMs": 100,
+  "maxSimulationTimeMs": 8000,
+  "actions": [
+    { "atMs": 0, "kind": "inject_fault", "fault": { "kind": "rejected_write", "target": "motor_run_request", "active": true } },
+    { "atMs": 0, "kind": "submit_movement", "movement": { "intentId": "intent-rejected", "transitId": "transit-rejected", "destination": "normal", "correlationId": "sim-013-rejected" } },
+    { "atMs": 1000, "kind": "inject_fault", "fault": { "kind": "rejected_write", "target": "motor_run_request", "active": false } },
+    { "atMs": 1300, "kind": "inject_fault", "fault": { "kind": "stale_read", "active": true } },
+    { "atMs": 1300, "kind": "submit_movement", "movement": { "intentId": "intent-stale", "transitId": "transit-stale", "destination": "normal", "correlationId": "sim-013-stale" } },
+    { "atMs": 1900, "kind": "inject_fault", "fault": { "kind": "stale_read", "active": false } },
+    { "atMs": 2400, "kind": "set_connection_state", "boolValue": false },
+    { "atMs": 2400, "kind": "submit_movement", "movement": { "intentId": "intent-disconnect", "transitId": "transit-disconnect", "destination": "normal", "correlationId": "sim-013-disconnect" } },
+    { "atMs": 3000, "kind": "set_connection_state", "boolValue": true },
+    { "atMs": 3400, "kind": "restart_plant" },
+    { "atMs": 3800, "kind": "inject_item", "item": { "id": "sim-013-item", "lengthMm": 220, "velocityMmPerSecond": 1000, "expectedExit": "normal" } },
+    { "atMs": 3800, "kind": "submit_movement", "movement": { "intentId": "intent-final", "transitId": "transit-final", "destination": "normal", "correlationId": "sim-013-final" } }
+  ],
+  "expectedInvariants": [
+    "acknowledgement_is_not_confirmation",
+    "rejected_write_has_no_physical_effect",
+    "stale_state_blocks_confirmation",
+    "disconnect_blocks_confirmation",
+    "restart_requires_reconciliation",
+    "fresh_correlated_exit_confirms"
+  ]
+}

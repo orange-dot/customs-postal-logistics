@@ -294,7 +294,7 @@ def run_docker(
         "SIM_ARTIFACTS_PATH": str(bundle.resolve()),
     }
     command = [
-        "docker",
+        "podman",
         "compose",
         "-p",
         project,
@@ -317,7 +317,7 @@ def run_docker(
     finally:
         subprocess.run(
             [
-                "docker",
+                "podman",
                 "compose",
                 "-p",
                 project,
