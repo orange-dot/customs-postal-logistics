@@ -1,0 +1,25 @@
+.idea/
+.vs/
+.vscode/
+__pycache__/
+*.py[cod]
+**/bin/
+**/obj/
+TestResults/
+artifacts/
+coverage/
+
+# Private operational evidence never belongs in the public source tree.
+reference-private/
+docs/private/
+*.pcap
+*.pcapng
+*.dmp
+*.bak
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*
+!.env.example

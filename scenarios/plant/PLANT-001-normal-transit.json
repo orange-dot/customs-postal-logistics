@@ -1,0 +1,30 @@
+{
+  "scenarioId": "PLANT-001",
+  "schemaVersion": "1",
+  "description": "Normal transit with sensor tracking and a delayed commanded exception diverter.",
+  "seed": 1001,
+  "profileId": "synthetic-conveyor-v1",
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 3600,
+  "actions": [
+    { "atMs": 0, "kind": "inject_item", "item": { "id": "synthetic-item-001", "lengthMm": 240, "velocityMmPerSecond": 1000, "expectedExit": "exception" } },
+    { "atMs": 0, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 400, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 1 },
+    { "atMs": 800, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 2 },
+    { "atMs": 1200, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 3 },
+    { "atMs": 1500, "kind": "inject_fault", "fault": { "kind": "delayed_actuation", "target": "diverter_exception_request", "active": true, "delayMs": 200 } },
+    { "atMs": 1600, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 4 },
+    { "atMs": 1700, "kind": "write_coil", "target": "diverter_exception_request", "boolValue": true },
+    { "atMs": 2000, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 5 },
+    { "atMs": 2400, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 6 },
+    { "atMs": 2800, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 7 },
+    { "atMs": 3200, "kind": "read_discrete_inputs", "target": "all_discrete_inputs" },
+    { "atMs": 3200, "kind": "read_input_registers", "target": "status_registers" }
+  ],
+  "expectedInvariants": [
+    "item_reaches_expected_exit",
+    "required_sensor_edges_observed",
+    "physical_exit_after_sensor_edges",
+    "delayed_actuation_observed"
+  ]
+}

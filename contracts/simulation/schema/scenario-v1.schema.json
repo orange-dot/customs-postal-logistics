@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/customs-postal-logistics/scenario-v1.schema.json",
+  "title": "Standalone conveyor plant scenario v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenarioId",
+    "schemaVersion",
+    "description",
+    "seed",
+    "profileId",
+    "clockMode",
+    "maxSimulationTimeMs",
+    "actions",
+    "expectedInvariants"
+  ],
+  "properties": {
+    "scenarioId": { "type": "string", "pattern": "^PLANT-[0-9]{3}$" },
+    "schemaVersion": { "const": "1" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "seed": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "profileId": { "const": "synthetic-conveyor-v1" },
+    "clockMode": { "enum": ["virtual", "wall"] },
+    "maxSimulationTimeMs": { "type": "integer", "minimum": 1, "maximum": 60000 },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/action" }
+    },
+    "expectedInvariants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 11,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "item_reaches_expected_exit",
+          "required_sensor_edges_observed",
+          "physical_exit_after_sensor_edges",
+          "delayed_actuation_observed",
+          "safety_stop_dominates_commands",
+          "rejected_write_has_no_effect",
+          "stuck_sensor_is_attributed",
+          "watchdog_safe_stop",
+          "connection_loss_recorded",
+          "stale_quality_explicit",
+          "restart_preserves_physical_state"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "lengthMm", "velocityMmPerSecond", "expectedExit"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "lengthMm": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "velocityMmPerSecond": { "type": "number", "exclusiveMinimum": 0, "maximum": 5000 },
+        "expectedExit": { "enum": ["normal", "exception"] }
+      }
+    },
+    "fault": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "active"],
+          "properties": {
+            "kind": { "enum": ["jam", "stale_read"] },
+            "active": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "active", "boolValue"],
+          "properties": {
+            "kind": { "const": "stuck_sensor" },
+            "target": { "enum": ["entry", "tracking", "exit"] },
+            "active": { "const": true },
+            "boolValue": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "active"],
+          "properties": {
+            "kind": { "const": "stuck_sensor" },
+            "target": { "enum": ["entry", "tracking", "exit"] },
+            "active": { "const": false }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "active", "delayMs"],
+          "properties": {
+            "kind": { "const": "delayed_actuation" },
+            "target": { "enum": ["motor_run_request", "diverter_exception_request"] },
+            "active": { "const": true },
+            "delayMs": { "type": "integer", "minimum": 1, "maximum": 5000 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "active"],
+          "properties": {
+            "kind": { "const": "delayed_actuation" },
+            "target": { "enum": ["motor_run_request", "diverter_exception_request"] },
+            "active": { "const": false }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "active"],
+          "properties": {
+            "kind": { "const": "rejected_write" },
+            "target": { "enum": ["motor_run_request", "diverter_exception_request", "watchdog_heartbeat"] },
+            "active": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "item"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "inject_item" },
+            "item": { "$ref": "#/$defs/item" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "fault"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "inject_fault" },
+            "fault": { "$ref": "#/$defs/fault" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "boolValue"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "enum": ["set_emergency_stop", "set_connection_state"] },
+            "boolValue": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "restart_plant" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "target", "boolValue"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "write_coil" },
+            "target": { "enum": ["motor_run_request", "diverter_exception_request"] },
+            "boolValue": { "type": "boolean" },
+            "expectError": { "const": true }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "target", "uintValue"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "write_register" },
+            "target": { "const": "watchdog_heartbeat" },
+            "uintValue": { "type": "integer", "minimum": 0, "maximum": 65535 },
+            "expectError": { "const": true }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "target"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "read_discrete_inputs" },
+            "target": { "const": "all_discrete_inputs" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atMs", "kind", "target"],
+          "properties": {
+            "atMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+            "kind": { "const": "read_input_registers" },
+            "target": { "const": "status_registers" }
+          }
+        }
+      ]
+    }
+  }
+}

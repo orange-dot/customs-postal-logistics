@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.0.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LineHandling.Contracts", "src/LineHandling.Contracts/LineHandling.Contracts.csproj", "{45B232D2-5EF6-49E8-AE5A-44D57CDE8A1E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CenterRuntime.Host", "src/CenterRuntime.Host/CenterRuntime.Host.csproj", "{6D1CFDF3-C4FA-4D17-8DBA-D46FEC043EAE}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ArchitectureChecks", "tests/ArchitectureChecks/ArchitectureChecks.csproj", "{BFC79E3E-852D-4785-987D-FCC9F6F7E48D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{45B232D2-5EF6-49E8-AE5A-44D57CDE8A1E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{45B232D2-5EF6-49E8-AE5A-44D57CDE8A1E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{45B232D2-5EF6-49E8-AE5A-44D57CDE8A1E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{45B232D2-5EF6-49E8-AE5A-44D57CDE8A1E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D1CFDF3-C4FA-4D17-8DBA-D46FEC043EAE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D1CFDF3-C4FA-4D17-8DBA-D46FEC043EAE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D1CFDF3-C4FA-4D17-8DBA-D46FEC043EAE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D1CFDF3-C4FA-4D17-8DBA-D46FEC043EAE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BFC79E3E-852D-4785-987D-FCC9F6F7E48D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BFC79E3E-852D-4785-987D-FCC9F6F7E48D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BFC79E3E-852D-4785-987D-FCC9F6F7E48D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BFC79E3E-852D-4785-987D-FCC9F6F7E48D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

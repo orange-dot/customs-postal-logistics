@@ -1,0 +1,75 @@
+services:
+  plant:
+    build:
+      context: ../..
+      dockerfile: simulator/Dockerfile
+    command:
+      - --profile
+      - /contracts/synthetic-conveyor-v1.json
+      - --scenario
+      - /scenario.json
+      - --run-id
+      - ${SIM_RUN_ID:?SIM_RUN_ID is required}
+      - --artifacts
+      - /artifacts
+      - --modbus-address
+      - 0.0.0.0:1502
+      - --control-address
+      - 0.0.0.0:18080
+      - --environment
+      - simulation
+      - --lane
+      - docker-protocol
+    volumes:
+      - ../../contracts/simulation:/contracts:ro,z
+      - ${SIM_SCENARIO_PATH:?SIM_SCENARIO_PATH is required}:/scenario.json:ro,z
+      - ${SIM_ARTIFACTS_PATH:?SIM_ARTIFACTS_PATH is required}:/artifacts:z
+    networks:
+      - simulator
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/plantd", "healthcheck", "--url", "http://127.0.0.1:18080/health/ready"]
+      interval: 250ms
+      timeout: 1s
+      retries: 40
+      start_period: 1s
+    stop_grace_period: 8s
+
+  probe:
+    build:
+      context: ../..
+      dockerfile: simulator/Dockerfile
+    entrypoint: ["/plant-probe"]
+    command:
+      - --profile
+      - /contracts/synthetic-conveyor-v1.json
+      - --scenario
+      - /scenario.json
+      - --modbus-address
+      - plant:1502
+      - --control-url
+      - http://plant:18080
+      - --log-file
+      - /artifacts/logs/probe.log
+    depends_on:
+      plant:
+        condition: service_healthy
+    volumes:
+      - ../../contracts/simulation:/contracts:ro,z
+      - ${SIM_SCENARIO_PATH:?SIM_SCENARIO_PATH is required}:/scenario.json:ro,z
+      - ${SIM_ARTIFACTS_PATH:?SIM_ARTIFACTS_PATH is required}:/artifacts:z
+    networks:
+      - simulator
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  simulator:
+    internal: true

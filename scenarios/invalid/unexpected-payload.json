@@ -1,0 +1,22 @@
+{
+  "scenarioId": "PLANT-902",
+  "schemaVersion": "1",
+  "description": "Invalid fixture: a restart action may not carry item payload.",
+  "seed": 1,
+  "profileId": "synthetic-conveyor-v1",
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 100,
+  "actions": [
+    {
+      "atMs": 0,
+      "kind": "restart_plant",
+      "item": {
+        "id": "forbidden-item",
+        "lengthMm": 100,
+        "velocityMmPerSecond": 100,
+        "expectedExit": "normal"
+      }
+    }
+  ],
+  "expectedInvariants": ["item_reaches_expected_exit"]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/customs-postal-logistics/evidence-event-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["simulationRunId", "sequence", "simulationTimeMs", "sourceTime", "receivedTime", "component", "kind", "correlationId", "modelVersion", "profileVersion", "payload"],
+  "properties": {
+    "simulationRunId": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "simulationTimeMs": { "type": "integer", "minimum": 0 },
+    "sourceTime": { "type": "string", "format": "date-time" },
+    "receivedTime": { "type": "string", "format": "date-time" },
+    "component": { "const": "conveyor-plant" },
+    "kind": {
+      "enum": [
+        "actuator_changed",
+        "collision_risk",
+        "command_requested",
+        "connection_state_changed",
+        "delayed_actuation_scheduled",
+        "emergency_stop_changed",
+        "fault_changed",
+        "field_observed",
+        "item_exited",
+        "item_injected",
+        "plant_restarted",
+        "protocol_result",
+        "safety_stop",
+        "sensor_edge",
+        "stale_read_returned",
+        "time_advanced",
+        "watchdog_expired",
+        "write_rejected"
+      ]
+    },
+    "correlationId": { "type": "string", "minLength": 1 },
+    "modelVersion": { "const": "plant-v1" },
+    "profileVersion": { "const": "synthetic-conveyor-v1" },
+    "payload": { "type": "object" }
+  }
+}

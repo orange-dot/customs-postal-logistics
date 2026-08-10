@@ -1,0 +1,38 @@
+{
+  "scenarioId": "PLANT-003",
+  "schemaVersion": "1",
+  "description": "Connection loss expires the watchdog; reconnect exposes stale and restart state before fresh observations resume.",
+  "seed": 1003,
+  "profileId": "synthetic-conveyor-v1",
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 4600,
+  "actions": [
+    { "atMs": 0, "kind": "inject_item", "item": { "id": "synthetic-item-003", "lengthMm": 220, "velocityMmPerSecond": 1000, "expectedExit": "normal" } },
+    { "atMs": 0, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 400, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 1 },
+    { "atMs": 700, "kind": "set_connection_state", "boolValue": false },
+    { "atMs": 1100, "kind": "set_connection_state", "boolValue": true },
+    { "atMs": 1100, "kind": "inject_fault", "fault": { "kind": "stale_read", "active": true } },
+    { "atMs": 1100, "kind": "read_input_registers", "target": "status_registers" },
+    { "atMs": 1200, "kind": "restart_plant" },
+    { "atMs": 1200, "kind": "inject_fault", "fault": { "kind": "stale_read", "active": false } },
+    { "atMs": 1200, "kind": "read_input_registers", "target": "status_registers" },
+    { "atMs": 1300, "kind": "read_input_registers", "target": "status_registers" },
+    { "atMs": 1300, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 2 },
+    { "atMs": 1300, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 1700, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 3 },
+    { "atMs": 2100, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 4 },
+    { "atMs": 2500, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 5 },
+    { "atMs": 2900, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 6 },
+    { "atMs": 3300, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 7 },
+    { "atMs": 3700, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 8 },
+    { "atMs": 4000, "kind": "read_discrete_inputs", "target": "all_discrete_inputs" }
+  ],
+  "expectedInvariants": [
+    "item_reaches_expected_exit",
+    "watchdog_safe_stop",
+    "connection_loss_recorded",
+    "stale_quality_explicit",
+    "restart_preserves_physical_state"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1",
+  "profileId": "synthetic-conveyor-v1",
+  "unitId": 1,
+  "watchdogMs": 500,
+  "tickMs": 10,
+  "topology": {
+    "lineLengthMm": 3000,
+    "zones": [
+      { "id": "induction", "startMm": 0, "endMm": 1000 },
+      { "id": "transfer", "startMm": 1000, "endMm": 2000 },
+      { "id": "decision", "startMm": 2000, "endMm": 3000 }
+    ],
+    "sensors": [
+      { "id": "entry", "positionMm": 100 },
+      { "id": "tracking", "positionMm": 1500 },
+      { "id": "exit", "positionMm": 2900 }
+    ]
+  },
+  "signals": [
+    { "name": "motor_run_request", "table": "coil", "address": 0, "type": "bool", "direction": "command" },
+    { "name": "diverter_exception_request", "table": "coil", "address": 1, "type": "bool", "direction": "command" },
+    { "name": "entry_sensor", "table": "discrete_input", "address": 0, "type": "bool", "direction": "observation" },
+    { "name": "tracking_sensor", "table": "discrete_input", "address": 1, "type": "bool", "direction": "observation" },
+    { "name": "exit_sensor", "table": "discrete_input", "address": 2, "type": "bool", "direction": "observation" },
+    { "name": "motor_running_feedback", "table": "discrete_input", "address": 3, "type": "bool", "direction": "observation" },
+    { "name": "diverter_exception_feedback", "table": "discrete_input", "address": 4, "type": "bool", "direction": "observation" },
+    { "name": "emergency_stop_active", "table": "discrete_input", "address": 5, "type": "bool", "direction": "observation" },
+    { "name": "jam_active", "table": "discrete_input", "address": 6, "type": "bool", "direction": "observation" },
+    { "name": "observation_quality", "table": "input_register", "address": 0, "type": "uint16", "direction": "observation" },
+    { "name": "connection_epoch", "table": "input_register", "address": 1, "type": "uint16", "direction": "observation" },
+    { "name": "restart_count", "table": "input_register", "address": 2, "type": "uint16", "direction": "observation" },
+    { "name": "watchdog_heartbeat", "table": "holding_register", "address": 0, "type": "uint16", "direction": "command" }
+  ]
+}

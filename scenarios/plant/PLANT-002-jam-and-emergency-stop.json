@@ -1,0 +1,38 @@
+{
+  "scenarioId": "PLANT-002",
+  "schemaVersion": "1",
+  "description": "Jam, stuck sensor, rejected write, and emergency stop dominate motor requests before bounded recovery.",
+  "seed": 1002,
+  "profileId": "synthetic-conveyor-v1",
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 4200,
+  "actions": [
+    { "atMs": 0, "kind": "inject_item", "item": { "id": "synthetic-item-002", "lengthMm": 260, "velocityMmPerSecond": 1000, "expectedExit": "normal" } },
+    { "atMs": 0, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 400, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 1 },
+    { "atMs": 650, "kind": "inject_fault", "fault": { "kind": "stuck_sensor", "target": "entry", "active": true, "boolValue": true } },
+    { "atMs": 700, "kind": "inject_fault", "fault": { "kind": "jam", "active": true } },
+    { "atMs": 800, "kind": "inject_fault", "fault": { "kind": "rejected_write", "target": "motor_run_request", "active": true } },
+    { "atMs": 800, "kind": "write_coil", "target": "motor_run_request", "boolValue": true, "expectError": true },
+    { "atMs": 900, "kind": "set_emergency_stop", "boolValue": true },
+    { "atMs": 1000, "kind": "inject_fault", "fault": { "kind": "jam", "active": false } },
+    { "atMs": 1050, "kind": "inject_fault", "fault": { "kind": "rejected_write", "target": "motor_run_request", "active": false } },
+    { "atMs": 1100, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 1200, "kind": "set_emergency_stop", "boolValue": false },
+    { "atMs": 1200, "kind": "inject_fault", "fault": { "kind": "stuck_sensor", "target": "entry", "active": false } },
+    { "atMs": 1200, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 2 },
+    { "atMs": 1200, "kind": "write_coil", "target": "motor_run_request", "boolValue": true },
+    { "atMs": 1600, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 3 },
+    { "atMs": 2000, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 4 },
+    { "atMs": 2400, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 5 },
+    { "atMs": 2800, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 6 },
+    { "atMs": 3200, "kind": "write_register", "target": "watchdog_heartbeat", "uintValue": 7 },
+    { "atMs": 3600, "kind": "read_discrete_inputs", "target": "all_discrete_inputs" }
+  ],
+  "expectedInvariants": [
+    "item_reaches_expected_exit",
+    "safety_stop_dominates_commands",
+    "rejected_write_has_no_effect",
+    "stuck_sensor_is_attributed"
+  ]
+}

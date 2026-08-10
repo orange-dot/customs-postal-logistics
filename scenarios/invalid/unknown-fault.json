@@ -1,0 +1,17 @@
+{
+  "scenarioId": "PLANT-901",
+  "schemaVersion": "1",
+  "description": "Invalid fixture: an undeclared fault kind must be rejected.",
+  "seed": 1,
+  "profileId": "synthetic-conveyor-v1",
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 100,
+  "actions": [
+    {
+      "atMs": 0,
+      "kind": "inject_fault",
+      "fault": { "kind": "run_command", "active": true }
+    }
+  ],
+  "expectedInvariants": ["item_reaches_expected_exit"]
+}
