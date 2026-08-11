@@ -1,13 +1,16 @@
 namespace CustomsPostalLogistics.LineHandling.Runtime;
 
-public sealed class InMemoryLineSnapshotStore : ILineSnapshotStore
+public sealed class InMemoryLineSnapshotStore(LineSnapshot? initialSnapshot = null) : ILineSnapshotStore
 {
-    private LineSnapshot? _snapshot;
+    private LineSnapshot? _snapshot = initialSnapshot;
 
-    public Task<LineSnapshot?> LoadAsync(CancellationToken cancellationToken)
+    public Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(_snapshot);
+        LoadLineSnapshotOutcome outcome = _snapshot is null
+            ? new LineSnapshotMissing()
+            : new LineSnapshotLoaded(_snapshot);
+        return Task.FromResult(outcome);
     }
 
     public Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken)

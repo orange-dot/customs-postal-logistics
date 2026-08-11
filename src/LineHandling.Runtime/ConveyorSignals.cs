@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CustomsPostalLogistics.LineHandling.Contracts;
 
 namespace CustomsPostalLogistics.LineHandling.Runtime;
@@ -14,4 +15,17 @@ public static class ConveyorSignals
     public static readonly SignalId EmergencyStopActive = new("emergency_stop_active");
     public static readonly SignalId JamActive = new("jam_active");
     public static readonly SignalId WatchdogHeartbeat = new("watchdog_heartbeat");
+
+    internal static ImmutableArray<SignalId> RequiredBooleanSignals { get; } =
+    [
+        MotorRunRequest,
+        DiverterExceptionRequest,
+        EntrySensor,
+        TrackingSensor,
+        ExitSensor,
+        MotorRunningFeedback,
+        DiverterExceptionFeedback,
+        EmergencyStopActive,
+        JamActive,
+    ];
 }

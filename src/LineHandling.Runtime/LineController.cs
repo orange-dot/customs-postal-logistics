@@ -15,7 +15,9 @@ public sealed class LineController : ILineHandlingPort
     private LineState _state = new UninitializedLine();
     private long _observationSequence;
     private int _started;
+    private int _operational;
     private int _ready;
+    private LineRuntimeFaulted? _fault;
 
     public LineController(
         IConveyorFieldIo fieldIo,
@@ -38,11 +40,26 @@ public sealed class LineController : ILineHandlingPort
         });
     }
 
-    public bool IsReady => Volatile.Read(ref _ready) == 1;
+    public bool IsReady => Volatile.Read(ref _ready) == 1 && Volatile.Read(ref _fault) is null;
 
     public PhysicalConfirmation? LastConfirmation { get; private set; }
 
     public LineState CurrentState => _state;
+
+    public LineRuntimeStatus RuntimeStatus
+    {
+        get
+        {
+            if (Volatile.Read(ref _fault) is { } fault)
+            {
+                return fault;
+            }
+
+            return Volatile.Read(ref _operational) == 1
+                ? new LineRuntimeOperational()
+                : new LineRuntimeStarting();
+        }
+    }
 
     public SubmitMovementOutcome Submit(MovementIntent intent)
     {
@@ -59,6 +76,11 @@ public sealed class LineController : ILineHandlingPort
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await StartAsync(cancellationToken).ConfigureAwait(false);
+        if (!IsOperational)
+        {
+            return;
+        }
+
         while (!cancellationToken.IsCancellationRequested)
         {
             await RunCycleAsync(cancellationToken).ConfigureAwait(false);
@@ -68,21 +90,87 @@ public sealed class LineController : ILineHandlingPort
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (Volatile.Read(ref _fault) is not null)
+        {
+            return;
+        }
+
         if (Interlocked.Exchange(ref _started, 1) != 0)
         {
             return;
         }
 
-        var restored = await _snapshotStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _state = LineControl.Restore(restored);
-        SetReady();
+        LoadLineSnapshotOutcome loaded;
+        try
+        {
+            loaded = await _snapshotStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Volatile.Write(ref _started, 0);
+            throw;
+        }
+        catch
+        {
+            SetFault("snapshot-load-failed");
+            throw;
+        }
+
+        var restored = loaded switch
+        {
+            LineSnapshotMissing => LineControl.Restore(null),
+            LineSnapshotLoaded({ } snapshot) => LineControl.Restore(snapshot),
+            LineSnapshotLoaded => new LineRestoreRejected("snapshot-loaded-null"),
+            LineSnapshotRejected({ Length: > 0 } code) => new LineRestoreRejected(code),
+            LineSnapshotRejected => new LineRestoreRejected("snapshot-rejection-code-missing"),
+            null => new LineRestoreRejected("invalid-default-snapshot-load-outcome"),
+        };
+        switch (restored)
+        {
+            case LineRestored(var state) when state is null:
+                SetFault("invalid-default-restored-line-state");
+                break;
+            case LineRestored(var state):
+                _state = state;
+                Volatile.Write(ref _operational, 1);
+                SetReady();
+                break;
+            case LineRestoreRejected(var code):
+                SetFault($"snapshot-restore-rejected:{code}");
+                break;
+            case null:
+                SetFault("invalid-default-line-restore-outcome");
+                break;
+        }
     }
 
     public async Task RunCycleAsync(CancellationToken cancellationToken)
     {
+        try
+        {
+            await RunCycleCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetFault("line-cycle-failed");
+            throw;
+        }
+    }
+
+    private async Task RunCycleCoreAsync(CancellationToken cancellationToken)
+    {
         if (Volatile.Read(ref _started) == 0)
         {
             await StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!IsOperational)
+        {
+            return;
         }
 
         var heartbeatSent = false;
@@ -96,7 +184,7 @@ public sealed class LineController : ILineHandlingPort
 
         var sequence = Interlocked.Increment(ref _observationSequence);
         var correlationId = new CorrelationId($"center-observation-{sequence:D6}");
-        var outcome = await _fieldIo.ReadStateAsync(correlationId, cancellationToken).ConfigureAwait(false);
+        var outcome = await ReadFieldStateAsync(correlationId, cancellationToken).ConfigureAwait(false);
         await ApplyAsync(
             LineControl.Observe(_state, outcome, _timeProvider.GetUtcNow()),
             cancellationToken).ConfigureAwait(false);
@@ -119,14 +207,18 @@ public sealed class LineController : ILineHandlingPort
     private async Task ApplyAsync(LineTransition transition, CancellationToken cancellationToken)
     {
         var previous = Describe(_state);
+        if (!LineControl.IsReady(transition.State))
+        {
+            Volatile.Write(ref _ready, 0);
+        }
+
+        await SaveSnapshotAsync(transition.State, cancellationToken).ConfigureAwait(false);
         _state = transition.State;
         var current = Describe(_state);
-        SetReady();
-        await _snapshotStore.SaveAsync(LineControl.ToSnapshot(_state), cancellationToken).ConfigureAwait(false);
         if (previous != current)
         {
             var intent = current.Intent ?? previous.Intent;
-            await _eventSink.RecordAsync(
+            await RecordEventAsync(
                 new LineRuntimeEvent(
                     "line_state_changed",
                     intent?.CorrelationId ?? new CorrelationId("center-runtime-system"),
@@ -145,13 +237,13 @@ public sealed class LineController : ILineHandlingPort
             switch (effect)
             {
                 case RuntimeEventRaised(var runtimeEvent):
-                    await _eventSink.RecordAsync(runtimeEvent, cancellationToken).ConfigureAwait(false);
+                    await RecordEventAsync(runtimeEvent, cancellationToken).ConfigureAwait(false);
                     break;
                 case ConfirmationRaised(var confirmation):
                     LastConfirmation = confirmation;
                     break;
                 case FieldCommandRequested(var command):
-                    var outcome = await _fieldIo.WriteAsync(command, cancellationToken).ConfigureAwait(false);
+                    var outcome = await WriteFieldCommandAsync(command, cancellationToken).ConfigureAwait(false);
                     await ApplyAsync(
                         LineControl.ApplyWriteOutcome(
                             _state,
@@ -170,9 +262,99 @@ public sealed class LineController : ILineHandlingPort
                     break;
             }
         }
+
+        SetReady();
     }
 
-    private void SetReady() => Volatile.Write(ref _ready, LineControl.IsReady(_state) ? 1 : 0);
+    private bool IsOperational =>
+        Volatile.Read(ref _operational) == 1 && Volatile.Read(ref _fault) is null;
+
+    private void SetReady() => Volatile.Write(
+        ref _ready,
+        IsOperational && LineControl.IsReady(_state) ? 1 : 0);
+
+    private void SetFault(string code)
+    {
+        Interlocked.CompareExchange(ref _fault, new LineRuntimeFaulted(code), null);
+        Volatile.Write(ref _operational, 0);
+        Volatile.Write(ref _ready, 0);
+    }
+
+    private async Task<ReadFieldStateOutcome> ReadFieldStateAsync(
+        CorrelationId correlationId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _fieldIo.ReadStateAsync(correlationId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetFault("field-read-failed");
+            throw;
+        }
+    }
+
+    private async Task<FieldWriteOutcome> WriteFieldCommandAsync(
+        FieldCommand command,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _fieldIo.WriteAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetFault("field-write-failed");
+            throw;
+        }
+    }
+
+    private async Task SaveSnapshotAsync(LineState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _snapshotStore.SaveAsync(
+                LineControl.ToSnapshot(state),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetFault("snapshot-save-failed");
+            throw;
+        }
+    }
+
+    private async Task RecordEventAsync(
+        LineRuntimeEvent runtimeEvent,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _eventSink.RecordAsync(runtimeEvent, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetFault("event-record-failed");
+            throw;
+        }
+    }
 
     private static StateEvidence Describe(LineState state) => state switch
     {

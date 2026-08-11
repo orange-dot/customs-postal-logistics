@@ -10,19 +10,28 @@ public sealed class FileLineSnapshotStore(string path) : ILineSnapshotStore
         WriteIndented = true,
     };
 
-    public async Task<LineSnapshot?> LoadAsync(CancellationToken cancellationToken)
+    public async Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(path))
         {
-            return null;
+            return new LineSnapshotMissing();
         }
 
-        await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<LineSnapshot>(
-            stream,
-            JsonOptions,
-            cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidDataException("Line snapshot contains JSON null.");
+        try
+        {
+            await using var stream = File.OpenRead(path);
+            var snapshot = await JsonSerializer.DeserializeAsync<LineSnapshot>(
+                stream,
+                JsonOptions,
+                cancellationToken).ConfigureAwait(false);
+            return snapshot is null
+                ? new LineSnapshotRejected("snapshot-json-null")
+                : new LineSnapshotLoaded(snapshot);
+        }
+        catch (JsonException)
+        {
+            return new LineSnapshotRejected("snapshot-json-invalid");
+        }
     }
 
     public async Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken)

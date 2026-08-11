@@ -2,7 +2,7 @@ namespace CustomsPostalLogistics.LineHandling.Runtime;
 
 public interface ILineSnapshotStore
 {
-    Task<LineSnapshot?> LoadAsync(CancellationToken cancellationToken);
+    Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken);
 
     Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken);
 }

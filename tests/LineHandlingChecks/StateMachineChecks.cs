@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CenterRuntime.Host;
 using CustomsPostalLogistics.LineHandling.Contracts;
 using CustomsPostalLogistics.LineHandling.Runtime;
 
@@ -13,10 +14,13 @@ internal static class StateMachineChecks
         NormalMovementRequiresPhysicalEvidence();
         HeartbeatPrecedesItsEvidenceEvent();
         FailureOutcomesFailClosed();
+        InvalidFieldSemanticsFailClosed();
         RestartRequiresReconciliation();
         DefaultUnionsFailClosed();
         await StateChangesAreAttributedAsync();
         await BoundedQueueReportsBackpressureAsync();
+        await RejectedSnapshotFaultsRuntimeAsync();
+        await InfrastructureFaultsAreVisibleAsync();
         await CancellationIsPreservedAsync();
     }
 
@@ -155,6 +159,76 @@ internal static class StateMachineChecks
         }
     }
 
+    private static void InvalidFieldSemanticsFailClosed()
+    {
+        var baseline = Snapshot();
+        var entry = baseline.Observations.Single(
+            observation => observation.Signal == ConveyorSignals.EntrySensor);
+        var entryIndex = baseline.Observations.IndexOf(entry);
+        FieldValue defaultValue = default;
+        var invalidSnapshots = new (FieldStateSnapshot Snapshot, string Reason)[]
+        {
+            (
+                baseline with { Observations = baseline.Observations.RemoveAt(entryIndex) },
+                "field-missing-signal:entry_sensor"),
+            (
+                baseline with
+                {
+                    Observations = baseline.Observations.Add(
+                        entry with { Value = new BooleanFieldValue(true) }),
+                },
+                "field-duplicate-signal:entry_sensor"),
+            (
+                baseline with
+                {
+                    Observations = baseline.Observations.SetItem(
+                        entryIndex,
+                        entry with { Value = new RegisterFieldValue(1) }),
+                },
+                "field-invalid-signal-type:entry_sensor"),
+            (
+                baseline with
+                {
+                    Observations = baseline.Observations.SetItem(
+                        entryIndex,
+                        entry with { Value = defaultValue }),
+                },
+                "field-default-signal-value:entry_sensor"),
+            (
+                baseline with
+                {
+                    Observations = baseline.Observations.SetItem(entryIndex, null!),
+                },
+                "field-null-observation"),
+        };
+
+        foreach (var (snapshot, reason) in invalidSnapshots)
+        {
+            var transition = LineControl.Observe(
+                new ReadyLine(baseline, 1),
+                new FieldStateRead(snapshot),
+                Epoch);
+            var reconciling = Check.Reconciling(
+                transition.State,
+                "invalid semantic field state must reconcile");
+            Check.True(
+                reconciling.Reason == reason &&
+                EffectChecks.Confirmations(transition.Effects).Count == 0,
+                $"invalid semantic field state must remain explicit: {reason}");
+        }
+
+        var nullSnapshot = LineControl.Observe(
+            new ReadyLine(baseline, 1),
+            new FieldStateRead(null!),
+            Epoch);
+        var nullReconciliation = Check.Reconciling(
+            nullSnapshot.State,
+            "null field snapshot must reconcile");
+        Check.True(
+            nullReconciliation.Reason == "field-null-snapshot",
+            "null field snapshot must retain its rejection reason");
+    }
+
     private static void RestartRequiresReconciliation()
     {
         var ready = (LineState)new ReadyLine(Snapshot(), 1);
@@ -230,6 +304,132 @@ internal static class StateMachineChecks
         Check.True(controller.Submit(Intent("queued-3")) is LineBusy, "full bounded queue must report busy");
     }
 
+    private static async Task RejectedSnapshotFaultsRuntimeAsync()
+    {
+        var unsupported = new LineSnapshot(
+            "2",
+            "unknown",
+            null,
+            null,
+            1,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null);
+        var controller = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new InMemoryLineSnapshotStore(unsupported),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+
+        await controller.StartAsync(CancellationToken.None);
+
+        AssertFault(
+            controller,
+            "snapshot-restore-rejected:unsupported-snapshot-schema",
+            "unsupported persisted schema must fault startup");
+
+        LoadLineSnapshotOutcome defaultLoad = default;
+        var defaultOutcomeController = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new FixedOutcomeSnapshotStore(defaultLoad),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await defaultOutcomeController.StartAsync(CancellationToken.None);
+        AssertFault(
+            defaultOutcomeController,
+            "snapshot-restore-rejected:invalid-default-snapshot-load-outcome",
+            "default snapshot load union must fault startup");
+
+        var nullLoadedController = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new FixedOutcomeSnapshotStore(new LineSnapshotLoaded(null!)),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await nullLoadedController.StartAsync(CancellationToken.None);
+        AssertFault(
+            nullLoadedController,
+            "snapshot-restore-rejected:snapshot-loaded-null",
+            "loaded-null snapshot outcome must fault startup");
+    }
+
+    private static async Task InfrastructureFaultsAreVisibleAsync()
+    {
+        var saveFailure = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new SaveFailingSnapshotStore(),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await ExpectIOExceptionAsync(
+            () => saveFailure.RunCycleAsync(CancellationToken.None),
+            "snapshot save failure was swallowed");
+        AssertFault(saveFailure, "snapshot-save-failed", "snapshot save failure must fault runtime");
+        Check.True(
+            saveFailure.CurrentState is UninitializedLine,
+            "unpersisted candidate state must not become current");
+
+        var eventFailure = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new InMemoryLineSnapshotStore(),
+            new ThrowingEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await ExpectIOExceptionAsync(
+            () => eventFailure.RunCycleAsync(CancellationToken.None),
+            "event write failure was swallowed");
+        AssertFault(eventFailure, "event-record-failed", "event write failure must fault runtime");
+        Check.True(
+            eventFailure.CurrentState is ReadyLine && !eventFailure.IsReady,
+            "persisted state may remain visible but must not report readiness after evidence failure");
+        var faultedWorker = new CenterRuntimeWorker(eventFailure);
+        Check.True(
+            !faultedWorker.IsOperational && faultedWorker.StateName == "faulted:event-record-failed",
+            "host readiness must expose controller fault independently of persisted line state");
+
+        var readFailure = new LineController(
+            new ThrowingReadFieldIo(),
+            new InMemoryLineSnapshotStore(),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await ExpectIOExceptionAsync(
+            () => readFailure.RunCycleAsync(CancellationToken.None),
+            "unexpected field read failure was swallowed");
+        AssertFault(readFailure, "field-read-failed", "unexpected field read failure must fault runtime");
+
+        var writeFailure = new LineController(
+            new ThrowingWriteFieldIo(Snapshot()),
+            new InMemoryLineSnapshotStore(),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await writeFailure.RunCycleAsync(CancellationToken.None);
+        Check.True(
+            writeFailure.Submit(Intent("write-failure")) is MovementQueued,
+            "write failure intent must queue before exercising the adapter");
+        await ExpectIOExceptionAsync(
+            () => writeFailure.RunCycleAsync(CancellationToken.None),
+            "unexpected field write failure was swallowed");
+        AssertFault(writeFailure, "field-write-failed", "unexpected field write failure must fault runtime");
+
+        var loadFailure = new LineController(
+            new StaticFieldIo(Snapshot()),
+            new LoadFailingSnapshotStore(),
+            new InMemoryLineEventSink(),
+            TimeProvider.System,
+            LineControlOptions.SyntheticSlice1);
+        await ExpectIOExceptionAsync(
+            () => loadFailure.RunCycleAsync(CancellationToken.None),
+            "snapshot load failure was swallowed");
+        AssertFault(loadFailure, "snapshot-load-failed", "snapshot load failure must fault runtime");
+    }
+
     private static async Task CancellationIsPreservedAsync()
     {
         var controller = new LineController(
@@ -248,6 +448,31 @@ internal static class StateMachineChecks
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
+
+        Check.True(
+            controller.RuntimeStatus is LineRuntimeStarting,
+            "caller cancellation must not be converted into a runtime fault");
+    }
+
+    private static void AssertFault(LineController controller, string code, string message) =>
+        Check.True(
+            controller.RuntimeStatus is LineRuntimeFaulted(var actual) &&
+            actual == code &&
+            !controller.IsReady,
+            message);
+
+    private static async Task ExpectIOExceptionAsync(Func<Task> action, string message)
+    {
+        try
+        {
+            await action();
+        }
+        catch (IOException)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(message);
     }
 
     internal static FieldStateSnapshot Snapshot(
@@ -317,5 +542,64 @@ internal static class StateMachineChecks
             FieldCommand command,
             CancellationToken cancellationToken) =>
             Task.FromCanceled<FieldWriteOutcome>(cancellationToken);
+    }
+
+    private sealed class ThrowingReadFieldIo : IConveyorFieldIo
+    {
+        public Task<ReadFieldStateOutcome> ReadStateAsync(
+            CorrelationId correlationId,
+            CancellationToken cancellationToken) =>
+            Task.FromException<ReadFieldStateOutcome>(new IOException("synthetic read failure"));
+
+        public Task<FieldWriteOutcome> WriteAsync(
+            FieldCommand command,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<FieldWriteOutcome>(new FieldWriteAccepted());
+    }
+
+    private sealed class ThrowingWriteFieldIo(FieldStateSnapshot snapshot) : IConveyorFieldIo
+    {
+        public Task<ReadFieldStateOutcome> ReadStateAsync(
+            CorrelationId correlationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<ReadFieldStateOutcome>(new FieldStateRead(snapshot));
+
+        public Task<FieldWriteOutcome> WriteAsync(
+            FieldCommand command,
+            CancellationToken cancellationToken) =>
+            Task.FromException<FieldWriteOutcome>(new IOException("synthetic write failure"));
+    }
+
+    private sealed class SaveFailingSnapshotStore : ILineSnapshotStore
+    {
+        public Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<LoadLineSnapshotOutcome>(new LineSnapshotMissing());
+
+        public Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken) =>
+            Task.FromException(new IOException("synthetic save failure"));
+    }
+
+    private sealed class LoadFailingSnapshotStore : ILineSnapshotStore
+    {
+        public Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken) =>
+            Task.FromException<LoadLineSnapshotOutcome>(new IOException("synthetic load failure"));
+
+        public Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class FixedOutcomeSnapshotStore(LoadLineSnapshotOutcome outcome) : ILineSnapshotStore
+    {
+        public Task<LoadLineSnapshotOutcome> LoadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(outcome);
+
+        public Task SaveAsync(LineSnapshot snapshot, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class ThrowingEventSink : ILineEventSink
+    {
+        public Task RecordAsync(LineRuntimeEvent runtimeEvent, CancellationToken cancellationToken) =>
+            Task.FromException(new IOException("synthetic event failure"));
     }
 }

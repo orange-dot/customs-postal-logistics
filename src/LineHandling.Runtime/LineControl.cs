@@ -5,20 +5,22 @@ namespace CustomsPostalLogistics.LineHandling.Runtime;
 
 public static class LineControl
 {
-    public static LineState Restore(LineSnapshot? snapshot) => snapshot switch
+    public static RestoreLineOutcome Restore(LineSnapshot? snapshot) => snapshot switch
     {
-        null => new UninitializedLine(),
-        { SchemaVersion: "1", ActiveIntent: not null } restored => new ReconcilingLine(
-            restored.ActiveIntent,
-            null,
-            "runtime-restarted",
-            restored.NextCommandSequence),
-        { SchemaVersion: "1" } restored => new ReconcilingLine(
-            null,
-            null,
-            "runtime-restarted",
-            restored.NextCommandSequence),
-        _ => throw new InvalidDataException("Unsupported line snapshot schema."),
+        null => new LineRestored(new UninitializedLine()),
+        { SchemaVersion: "1", ActiveIntent: not null } restored => new LineRestored(
+            new ReconcilingLine(
+                restored.ActiveIntent,
+                null,
+                "runtime-restarted",
+                restored.NextCommandSequence)),
+        { SchemaVersion: "1" } restored => new LineRestored(
+            new ReconcilingLine(
+                null,
+                null,
+                "runtime-restarted",
+                restored.NextCommandSequence)),
+        _ => new LineRestoreRejected("unsupported-snapshot-schema"),
     };
 
     public static LineTransition Accept(
@@ -43,7 +45,8 @@ public static class LineControl
         ReadFieldStateOutcome outcome,
         DateTimeOffset now) => outcome switch
     {
-        FieldStateRead(var snapshot) => ObserveSnapshot(state, snapshot, now),
+        FieldStateRead({ } snapshot) => ObserveSnapshot(state, snapshot, now),
+        FieldStateRead => LosePhysicalTruth(state, "field-null-snapshot", now, requestStop: true),
         FieldStateTimedOut => LosePhysicalTruth(state, "field-read-timeout", now, requestStop: true),
         FieldStateDisconnected => LosePhysicalTruth(state, "field-disconnected", now, requestStop: false),
         FieldStateInvalidResponse(var code) => LosePhysicalTruth(state, $"field-invalid-response:{code}", now, requestStop: true),
@@ -138,20 +141,35 @@ public static class LineControl
     private static LineTransition ObserveSnapshot(
         LineState state,
         FieldStateSnapshot snapshot,
+        DateTimeOffset now) => InterpretFieldState(snapshot) switch
+    {
+        InterpretedFieldState interpreted => ObserveInterpreted(state, interpreted, now),
+        FieldStateSemanticsRejected(var code) => LosePhysicalTruth(
+            state,
+            code,
+            now,
+            requestStop: true,
+            snapshot),
+        null => LosePhysicalTruth(
+            state,
+            "invalid-default-field-interpretation",
+            now,
+            requestStop: true,
+            snapshot),
+    };
+
+    private static LineTransition ObserveInterpreted(
+        LineState state,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
-        if (!HasPhysicalTruth(snapshot))
-        {
-            return LosePhysicalTruth(state, "field-state-not-fresh", now, requestStop: true, snapshot);
-        }
-
-        if (ReadBoolean(snapshot, ConveyorSignals.EmergencyStopActive) ||
-            ReadBoolean(snapshot, ConveyorSignals.JamActive))
+        var snapshot = field.Snapshot;
+        if (field.EmergencyStopActive || field.JamActive)
         {
             var stopped = new StoppedLine(
                 IntentOf(state),
                 snapshot,
-                ReadBoolean(snapshot, ConveyorSignals.EmergencyStopActive) ? "emergency-stop" : "jam",
+                field.EmergencyStopActive ? "emergency-stop" : "jam",
                 NextSequence(state));
             return WithEvent(stopped, Event("line_stopped", IntentOf(state), SystemCorrelation(), now));
         }
@@ -161,10 +179,10 @@ public static class LineControl
             UninitializedLine => WithEvent(
                 new ReadyLine(snapshot, 1),
                 Event("line_initialized", null, SystemCorrelation(), now)),
-            ReadyLine ready => ObserveReady(ready, snapshot, now),
-            ExecutingMovement executing => ObserveExecuting(executing, snapshot, now),
-            ReconcilingLine reconciling => CompleteReconciliation(reconciling, snapshot, now),
-            StoppedLine stopped => CompleteStoppedReconciliation(stopped, snapshot, now),
+            ReadyLine ready => ObserveReady(ready, field, now),
+            ExecutingMovement executing => ObserveExecuting(executing, field, now),
+            ReconcilingLine reconciling => CompleteReconciliation(reconciling, field, now),
+            StoppedLine stopped => CompleteStoppedReconciliation(stopped, field, now),
             null => WithEvent(
                 new ReconcilingLine(null, snapshot, "invalid-default-state", 1),
                 Event("reconciliation_started", null, SystemCorrelation(), now, ("reason", "invalid-default-state"))),
@@ -173,9 +191,10 @@ public static class LineControl
 
     private static LineTransition ObserveReady(
         ReadyLine ready,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
+        var snapshot = field.Snapshot;
         if (EpochChanged(ready.Snapshot, snapshot))
         {
             return new LineTransition(
@@ -201,9 +220,10 @@ public static class LineControl
 
     private static LineTransition ObserveExecuting(
         ExecutingMovement executing,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
+        var snapshot = field.Snapshot;
         if (EpochChanged(executing.LastSnapshot, snapshot))
         {
             var reconciling = new ReconcilingLine(
@@ -223,27 +243,27 @@ public static class LineControl
 
         return executing.Progress switch
         {
-            MovementProgress.AwaitingDiverterFeedback => ObserveDiverter(executing, snapshot, now),
-            MovementProgress.AwaitingMotorFeedback => ObserveMotor(executing, snapshot, now),
-            MovementProgress.Tracking => ObserveTracking(executing, snapshot, now),
+            MovementProgress.AwaitingDiverterFeedback => ObserveDiverter(executing, field, now),
+            MovementProgress.AwaitingMotorFeedback => ObserveMotor(executing, field, now),
+            MovementProgress.Tracking => ObserveTracking(executing, field, now),
             _ => throw new InvalidOperationException("Unknown movement progress."),
         };
     }
 
     private static LineTransition ObserveDiverter(
         ExecutingMovement executing,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
         var expected = executing.Intent.Destination == LineDestination.Exception;
-        if (ReadBoolean(snapshot, ConveyorSignals.DiverterExceptionFeedback) != expected)
+        if (field.DiverterExceptionActive != expected)
         {
-            return Observed(executing with { LastSnapshot = snapshot }, now);
+            return Observed(executing with { LastSnapshot = field.Snapshot }, now);
         }
 
         var next = executing with
         {
-            LastSnapshot = snapshot,
+            LastSnapshot = field.Snapshot,
             Progress = MovementProgress.AwaitingMotorFeedback,
             NextCommandSequence = executing.NextCommandSequence + 1,
         };
@@ -260,37 +280,37 @@ public static class LineControl
 
     private static LineTransition ObserveMotor(
         ExecutingMovement executing,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
-        if (!ReadBoolean(snapshot, ConveyorSignals.MotorRunningFeedback))
+        if (!field.MotorRunning)
         {
-            return Observed(executing with { LastSnapshot = snapshot }, now);
+            return Observed(executing with { LastSnapshot = field.Snapshot }, now);
         }
 
         return WithEvent(
             executing with
             {
-                LastSnapshot = snapshot,
+                LastSnapshot = field.Snapshot,
                 Progress = MovementProgress.Tracking,
-                EntrySeen = executing.EntrySeen || ReadBoolean(snapshot, ConveyorSignals.EntrySensor),
-                TrackingSeen = executing.TrackingSeen || ReadBoolean(snapshot, ConveyorSignals.TrackingSensor),
-                ExitSeen = executing.ExitSeen || ReadBoolean(snapshot, ConveyorSignals.ExitSensor),
+                EntrySeen = executing.EntrySeen || field.EntrySensorActive,
+                TrackingSeen = executing.TrackingSeen || field.TrackingSensorActive,
+                ExitSeen = executing.ExitSeen || field.ExitSensorActive,
             },
             Event("physical_action_observed", executing.Intent, now, ("signal", "motor_running_feedback")));
     }
 
     private static LineTransition ObserveTracking(
         ExecutingMovement executing,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
-        var entrySeen = executing.EntrySeen || ReadBoolean(snapshot, ConveyorSignals.EntrySensor);
-        var trackingSeen = executing.TrackingSeen || ReadBoolean(snapshot, ConveyorSignals.TrackingSensor);
-        var exitSeen = executing.ExitSeen || ReadBoolean(snapshot, ConveyorSignals.ExitSensor);
+        var entrySeen = executing.EntrySeen || field.EntrySensorActive;
+        var trackingSeen = executing.TrackingSeen || field.TrackingSensorActive;
+        var exitSeen = executing.ExitSeen || field.ExitSensorActive;
         var observed = executing with
         {
-            LastSnapshot = snapshot,
+            LastSnapshot = field.Snapshot,
             EntrySeen = entrySeen,
             TrackingSeen = trackingSeen,
             ExitSeen = exitSeen,
@@ -308,7 +328,7 @@ public static class LineControl
             executing.Intent.Destination,
             eventId,
             now);
-        var ready = new ReadyLine(snapshot, executing.NextCommandSequence + 1);
+        var ready = new ReadyLine(field.Snapshot, executing.NextCommandSequence + 1);
         return new LineTransition(ready, Effects(
             new RuntimeEventRaised(Event("physical_confirmation_emitted", executing.Intent, now, ("physicalEventId", eventId.Value))),
             new ConfirmationRaised(confirmation),
@@ -322,10 +342,11 @@ public static class LineControl
 
     private static LineTransition CompleteReconciliation(
         ReconcilingLine reconciling,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now)
     {
-        if (ReadBoolean(snapshot, ConveyorSignals.MotorRunningFeedback))
+        var snapshot = field.Snapshot;
+        if (field.MotorRunning)
         {
             return new LineTransition(
                 reconciling with { LastSnapshot = snapshot },
@@ -356,14 +377,14 @@ public static class LineControl
 
     private static LineTransition CompleteStoppedReconciliation(
         StoppedLine stopped,
-        FieldStateSnapshot snapshot,
+        InterpretedFieldState field,
         DateTimeOffset now) => CompleteReconciliation(
             new ReconcilingLine(
                 stopped.InterruptedIntent,
-                snapshot,
+                field.Snapshot,
                 stopped.Reason,
                 stopped.NextCommandSequence),
-            snapshot,
+            field,
             now);
 
     private static LineTransition StartMovement(
@@ -454,32 +475,72 @@ public static class LineControl
         CorrelationId correlationId,
         DateTimeOffset now) => new(signal, value, sequence, correlationId, now);
 
-    private static bool HasPhysicalTruth(FieldStateSnapshot snapshot)
+    private static InterpretFieldStateOutcome InterpretFieldState(FieldStateSnapshot snapshot)
     {
         if (snapshot.Observations.IsDefaultOrEmpty)
         {
-            return false;
+            return new FieldStateSemanticsRejected("field-state-empty");
         }
 
-        foreach (var observation in snapshot.Observations)
+        var values = new Dictionary<SignalId, bool>();
+        foreach (var signal in ConveyorSignals.RequiredBooleanSignals)
         {
-            if (observation.Connection != ConnectionState.Connected ||
-                observation.Quality != ObservationQuality.Fresh)
+            FieldObservation? found = null;
+            foreach (var observation in snapshot.Observations)
             {
-                return false;
+                if (observation is null)
+                {
+                    return new FieldStateSemanticsRejected("field-null-observation");
+                }
+
+                if (observation.Signal != signal)
+                {
+                    continue;
+                }
+
+                if (found is not null)
+                {
+                    return new FieldStateSemanticsRejected($"field-duplicate-signal:{signal.Value}");
+                }
+
+                found = observation;
+            }
+
+            if (found is null)
+            {
+                return new FieldStateSemanticsRejected($"field-missing-signal:{signal.Value}");
+            }
+
+            if (found.Connection != ConnectionState.Connected ||
+                found.Quality != ObservationQuality.Fresh)
+            {
+                return new FieldStateSemanticsRejected("field-state-not-fresh");
+            }
+
+            switch (found.Value)
+            {
+                case BooleanFieldValue(var value):
+                    values.Add(signal, value);
+                    break;
+                case RegisterFieldValue:
+                    return new FieldStateSemanticsRejected($"field-invalid-signal-type:{signal.Value}");
+                case null:
+                    return new FieldStateSemanticsRejected($"field-default-signal-value:{signal.Value}");
             }
         }
 
-        return true;
+        return new InterpretedFieldState(
+            snapshot,
+            values[ConveyorSignals.MotorRunRequest],
+            values[ConveyorSignals.DiverterExceptionRequest],
+            values[ConveyorSignals.EntrySensor],
+            values[ConveyorSignals.TrackingSensor],
+            values[ConveyorSignals.ExitSensor],
+            values[ConveyorSignals.MotorRunningFeedback],
+            values[ConveyorSignals.DiverterExceptionFeedback],
+            values[ConveyorSignals.EmergencyStopActive],
+            values[ConveyorSignals.JamActive]);
     }
-
-    private static bool ReadBoolean(FieldStateSnapshot snapshot, SignalId signal) =>
-        snapshot.Require(signal).Value switch
-        {
-            BooleanFieldValue(var value) => value,
-            RegisterFieldValue => throw new InvalidOperationException($"Signal {signal.Value} is not boolean."),
-            null => throw new InvalidOperationException($"Signal {signal.Value} has a default field value."),
-        };
 
     private static bool EpochChanged(FieldStateSnapshot previous, FieldStateSnapshot current) =>
         previous.ConnectionEpoch != current.ConnectionEpoch ||
