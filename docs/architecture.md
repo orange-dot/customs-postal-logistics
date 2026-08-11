@@ -277,6 +277,14 @@ separate Matrix peer emulator exposes its application protocol over a plain
 TCP byte stream; it is not Modbus. Public mappings and frames are deliberately
 synthetic.
 
+The bounded x-ray implementation now includes standalone Go peers and probes,
+plus product-side `Xray.Contracts`, the pure `Xray.Runtime` correlation core,
+`Xray.Serial`, and `Xray.MatrixTcp`. Correlation state preserves station
+acquisition, display, evidence, clear, Matrix evidence, and every Matrix
+decision transition as separate facts. Product code references only its typed
+contracts; the still-open integrated gate will add Center Runtime
+orchestration and durable correlation without referencing simulator code.
+
 The public emulator catalogue also covers independent control, postal
 equipment, registration, EDI, customs/operator, and inter-centre peers.
 Independent control simulation includes interception, manual-inspection

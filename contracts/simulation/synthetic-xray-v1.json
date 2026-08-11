@@ -1,0 +1,42 @@
+{
+  "profileId": "synthetic-xray-v1",
+  "version": "1",
+  "environment": "simulation",
+  "serial": {
+    "frameVersion": 1,
+    "maxPayloadBytes": 1024,
+    "profiles": [
+      { "mode": "rs232", "address": 0 },
+      { "mode": "rs485", "address": 17 }
+    ],
+    "messageKinds": [
+      "acquire_request",
+      "clear_request",
+      "ready",
+      "acquisition_accepted",
+      "item_displayed",
+      "evidence_ready",
+      "item_cleared",
+      "device_busy",
+      "device_fault"
+    ]
+  },
+  "matrix": {
+    "envelopeVersion": "matrix-synthetic-v1",
+    "maxFrameBytes": 4096,
+    "subscriptionRoles": ["decisions", "evidence"],
+    "messageKinds": ["decision", "evidence-reference"]
+  },
+  "claims": [
+    "synthetic serial byte and frame handling",
+    "synthetic Matrix TCP stream framing",
+    "explicit x-ray correlation",
+    "separate evidence and decision message families"
+  ],
+  "excludedClaims": [
+    "radiation or imaging fidelity",
+    "real equipment compatibility",
+    "customs authority",
+    "physical release"
+  ]
+}

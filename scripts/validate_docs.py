@@ -16,6 +16,7 @@ CLOSURE = ROOT / "docs" / "adr-closure.md"
 README = ROOT / "README.md"
 SIMULATION_BASELINE = ROOT / "docs" / "simulation.md"
 SLICE_1_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-1.md"
+SLICE_2_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-2-xray.md"
 SIMULATOR_QUEUE = ROOT / "docs" / "backlog" / "simulator-capability-queue.md"
 ACCEPTED_ADR_NUMBERS = tuple(range(1, 42))
 SIMULATION_ADR_NUMBERS = tuple(range(33, 42))
@@ -273,6 +274,54 @@ def validate_slice_1_backlog(errors: list[str]) -> None:
         errors.append("README.md: simulator capability queue is not linked")
 
 
+def validate_slice_2_backlog(errors: list[str]) -> None:
+    try:
+        text = SLICE_2_BACKLOG.read_text(encoding="utf-8")
+    except OSError as error:
+        errors.append(f"docs/backlog/implementation-slice-2-xray.md: {error}")
+        return
+
+    for required in (
+        "Status: Gates C, S, and R implemented; Gate A remains open",
+        "ADR 0040",
+        "SQ-001",
+        "SQ-002",
+        "python3 scripts/run_xray_simulator_gate.py",
+        "artifacts/simulation/<SimulationRunId>/",
+        "Open integrated Gate A",
+    ):
+        if required not in text:
+            errors.append(
+                "docs/backlog/implementation-slice-2-xray.md: "
+                f"missing required contract text {required!r}"
+            )
+
+    for relative in (
+        "contracts/simulation/synthetic-xray-v1.json",
+        "scenarios/xray/SIM-014-015-xray-boundaries.json",
+        "scripts/run_xray_simulator_gate.py",
+        "simulator/cmd/xrayd/main.go",
+        "simulator/cmd/xray-probe/main.go",
+        "simulator/cmd/matrixd/main.go",
+        "simulator/cmd/matrix-probe/main.go",
+        "src/Xray.Contracts/Xray.Contracts.csproj",
+        "src/Xray.Runtime/Xray.Runtime.csproj",
+        "src/Xray.Serial/Xray.Serial.csproj",
+        "src/Xray.MatrixTcp/Xray.MatrixTcp.csproj",
+        "tests/XrayChecks/XrayChecks.csproj",
+    ):
+        if not (ROOT / relative).is_file():
+            errors.append(f"Slice 2 x-ray completion references missing {relative}")
+
+    readme = README.read_text(encoding="utf-8")
+    expected_link = (
+        "[Implementation Slice 2 x-ray backlog]"
+        "(docs/backlog/implementation-slice-2-xray.md)"
+    )
+    if expected_link not in readme:
+        errors.append("README.md: implementation Slice 2 x-ray backlog is not linked")
+
+
 def normalize_title(title: str) -> str:
     return " ".join(title.split()).casefold()
 
@@ -285,6 +334,7 @@ def main() -> int:
     validate_closure(errors)
     validate_simulation_baseline(errors)
     validate_slice_1_backlog(errors)
+    validate_slice_2_backlog(errors)
 
     if errors:
         for error in errors:

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LineHandling.Contracts/LineHandling.Contracts.csproj" />
+    <ProjectReference Include="../../src/Xray.Contracts/Xray.Contracts.csproj" />
+    <ProjectReference Include="../../src/Xray.Runtime/Xray.Runtime.csproj" />
+    <ProjectReference Include="../../src/Xray.Serial/Xray.Serial.csproj" />
+    <ProjectReference Include="../../src/Xray.MatrixTcp/Xray.MatrixTcp.csproj" />
+  </ItemGroup>
+</Project>

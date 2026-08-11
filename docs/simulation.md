@@ -16,8 +16,10 @@ and
 ADR 0038's partial supersession of ADRs 0034, 0035, and 0037 is recorded in the
 [ADR index](adrs/index.md). This is an implementation contract. The bounded
 Slice 1 conveyor plant, independent probe, Center Runtime integration, Podman
-protocol lane, and evidence validator now exist; the broader emulator catalogue,
-Kubernetes profile, and web console do not.
+protocol lane, and evidence validator now exist. The bounded x-ray serial and
+Matrix peers and product adapters also exist through Gate R; the remaining
+emulator catalogue, Kubernetes profile, web console, and integrated x-ray Gate
+A do not.
 
 ## Purpose
 
@@ -246,3 +248,23 @@ virtual-time replays and one wall-clock Modbus TCP run under Podman Compose.
 All six Slice 1 invariants pass. The evidence remains explicitly limited to
 the synthetic conveyor profile; it does not establish production equipment,
 customs, postal, Core, throughput, or hardware-safety claims.
+
+The standalone `SQ-001` x-ray serial and `SQ-002` Matrix TCP peers, their
+independent probes, public profile, and `SIM-014`/`SIM-015` protocol scenario
+are also implemented. Their canonical simulator-ready gate is:
+
+```bash
+python3 scripts/run_xray_simulator_gate.py
+```
+
+The reviewed passing execution is
+`xray-simulator-gate-20260811T184511Z`, with ignored protocol evidence under
+`artifacts/simulation/xray-boundaries-20260811T184511Z/`.
+
+The corresponding product-side contracts, pure correlation decisions, serial
+adapter, Matrix adapter, and focused C# checks are product-ready. The x-ray
+slice's integrated Gate A remains open until the real Center Runtime composes
+those adapters with a durable correlation store and produces complete
+cross-process acceptance evidence. No current x-ray run claims radiation,
+image formation, real equipment compatibility, customs authority, or physical
+release.

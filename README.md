@@ -55,6 +55,7 @@ accepted; no architecture proposal remains implicitly open:
 - [Architecture overview](docs/architecture.md)
 - [Simulation and emulation baseline](docs/simulation.md)
 - [Implementation Slice 1 backlog](docs/backlog/implementation-slice-1.md)
+- [Implementation Slice 2 x-ray backlog](docs/backlog/implementation-slice-2-xray.md)
 - [Simulator capability queue](docs/backlog/simulator-capability-queue.md)
 - [ADR closure and review resolution](docs/adr-closure.md)
 - [ADR index](docs/adrs/index.md)
@@ -75,6 +76,13 @@ implemented in the separately pinned Go module under `simulator/`. Product
 contracts, the functional line-control core, object-oriented I/O shell, host,
 and Modbus adapter use the pinned .NET 11 preview toolchain.
 
+The next bounded x-ray slice is implemented through product-ready Gate R.
+Standalone Go serial-equipment and Matrix TCP peers pass their own
+simulator-ready gate. The C# contracts, pure correlation core, serial adapter,
+Matrix adapter, and focused checks are executable. Integrated Gate A remains
+open: the Center Runtime does not yet orchestrate these adapters, so this is
+not an end-to-end x-ray, customs, or release claim.
+
 Validate the closed baseline with:
 
 ```bash
@@ -92,6 +100,18 @@ Run the standalone simulator-ready gate from the repository root with:
 
 ```bash
 python3 scripts/run_simulator_gate.py
+```
+
+Run the standalone x-ray/Matrix simulator-ready gate with:
+
+```bash
+python3 scripts/run_xray_simulator_gate.py
+```
+
+Run the product-side x-ray contract, correlation, and adapter checks with:
+
+```bash
+dotnet run --project tests/XrayChecks/XrayChecks.csproj
 ```
 
 The standalone gate requires the pinned .NET SDK, Go 1.26.5, and Podman

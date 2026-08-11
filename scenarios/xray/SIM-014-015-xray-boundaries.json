@@ -1,0 +1,46 @@
+{
+  "scenarioId": "SIM-014-015-XrayBoundaries",
+  "schemaVersion": "1",
+  "description": "Standalone public conformance for the synthetic x-ray serial and Matrix TCP boundaries.",
+  "seed": 14015,
+  "profileId": "synthetic-xray-v1",
+  "clockMode": "wall",
+  "serialProfiles": ["rs232", "rs485"],
+  "serialFaults": [
+    "corrupt_frame",
+    "silence",
+    "wrong_identity",
+    "late_clear",
+    "duplicate_transition",
+    "disconnect",
+    "busy",
+    "device_fault"
+  ],
+  "matrixFragmentation": [
+    "whole_frame",
+    "single_byte",
+    "split_prefix",
+    "coalesced"
+  ],
+  "matrixFaults": [
+    "wrong_length",
+    "unsupported_kind",
+    "invalid_body",
+    "early_close",
+    "stalled_frame",
+    "duplicate",
+    "delay",
+    "reorder",
+    "uncorrelated"
+  ],
+  "expectedInvariants": [
+    "serial-correlation-preserved",
+    "serial-faults-remain-explicit",
+    "matrix-frames-are-bounded",
+    "matrix-stream-segmentation-is-transparent",
+    "matrix-subscription-roles-remain-separate",
+    "decision-and-evidence-remain-separate",
+    "simulators-reject-production-mode"
+  ],
+  "maxWallTimeSeconds": 120
+}

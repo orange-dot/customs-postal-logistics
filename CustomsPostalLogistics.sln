@@ -16,6 +16,16 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LineHandlingChecks", "tests
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Slice1Acceptance", "tests/Slice1Acceptance/Slice1Acceptance.csproj", "{783F610B-E53E-4EE5-A3BD-A73E349FC917}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xray.Contracts", "src/Xray.Contracts/Xray.Contracts.csproj", "{A86E502D-18CD-4F9C-9C1A-2D142F0F4101}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xray.Runtime", "src/Xray.Runtime/Xray.Runtime.csproj", "{A86E502D-18CD-4F9C-9C1A-2D142F0F4102}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xray.Serial", "src/Xray.Serial/Xray.Serial.csproj", "{A86E502D-18CD-4F9C-9C1A-2D142F0F4103}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xray.MatrixTcp", "src/Xray.MatrixTcp/Xray.MatrixTcp.csproj", "{A86E502D-18CD-4F9C-9C1A-2D142F0F4104}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "XrayChecks", "tests/XrayChecks/XrayChecks.csproj", "{A86E502D-18CD-4F9C-9C1A-2D142F0F4105}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -50,5 +60,25 @@ Global
 		{783F610B-E53E-4EE5-A3BD-A73E349FC917}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{783F610B-E53E-4EE5-A3BD-A73E349FC917}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{783F610B-E53E-4EE5-A3BD-A73E349FC917}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4102}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4102}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4102}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4102}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4103}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4103}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4103}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4103}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4104}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4104}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4104}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4104}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4105}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4105}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4105}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A86E502D-18CD-4F9C-9C1A-2D142F0F4105}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

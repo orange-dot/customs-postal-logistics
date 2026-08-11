@@ -42,37 +42,71 @@ RequireReferences(
         "../LineHandling.Runtime/LineHandling.Runtime.csproj",
     ],
     errors);
+RequireReferences(
+    root,
+    "src/Xray.Contracts/Xray.Contracts.csproj",
+    ["../LineHandling.Contracts/LineHandling.Contracts.csproj"],
+    errors);
+RequireReferences(
+    root,
+    "src/Xray.Runtime/Xray.Runtime.csproj",
+    ["../Xray.Contracts/Xray.Contracts.csproj"],
+    errors);
+RequireReferences(
+    root,
+    "src/Xray.Serial/Xray.Serial.csproj",
+    [
+        "../Xray.Contracts/Xray.Contracts.csproj",
+        "../Xray.Runtime/Xray.Runtime.csproj",
+    ],
+    errors);
+RequireReferences(
+    root,
+    "src/Xray.MatrixTcp/Xray.MatrixTcp.csproj",
+    [
+        "../Xray.Contracts/Xray.Contracts.csproj",
+        "../Xray.Runtime/Xray.Runtime.csproj",
+    ],
+    errors);
 
-var contracts = Path.Combine(root, "src", "LineHandling.Contracts");
 var publicType = new Regex(@"^public\s+(?:(?:sealed|readonly|abstract)\s+)*(?:class|record|struct|enum|interface|union)\b", RegexOptions.Multiline);
-foreach (var source in Directory.EnumerateFiles(contracts, "*.cs"))
+foreach (var contractProject in new[] { "LineHandling.Contracts", "Xray.Contracts" })
 {
-    var count = publicType.Matches(File.ReadAllText(source)).Count;
-    if (count != 1)
+    var contracts = Path.Combine(root, "src", contractProject);
+    foreach (var source in Directory.EnumerateFiles(contracts, "*.cs"))
     {
-        errors.Add($"contract file must declare exactly one public type: {Path.GetFileName(source)} ({count})");
+        var count = publicType.Matches(File.ReadAllText(source)).Count;
+        if (count != 1)
+        {
+            errors.Add($"contract file must declare exactly one public type: {contractProject}/{Path.GetFileName(source)} ({count})");
+        }
     }
 }
 
-var pureDecision = File.ReadAllText(Path.Combine(
-    root,
-    "src",
-    "LineHandling.Runtime",
-    "LineControl.cs"));
-foreach (var forbidden in new[]
+foreach (var pureDecisionPath in new[]
 {
-    "DateTime.UtcNow",
-    "DateTimeOffset.UtcNow",
-    "Guid.NewGuid",
-    "System.Environment",
-    "System.IO",
-    "System.Net",
-    "Task.Run",
+    "src/LineHandling.Runtime/LineControl.cs",
+    "src/Xray.Runtime/XrayCorrelationControl.cs",
 })
 {
-    if (pureDecision.Contains(forbidden, StringComparison.Ordinal))
+    var pureDecision = File.ReadAllText(Path.Combine(
+        root,
+        pureDecisionPath.Replace('/', Path.DirectorySeparatorChar)));
+    foreach (var forbidden in new[]
     {
-        errors.Add($"pure LineControl uses forbidden ambient capability: {forbidden}");
+        "DateTime.UtcNow",
+        "DateTimeOffset.UtcNow",
+        "Guid.NewGuid",
+        "System.Environment",
+        "System.IO",
+        "System.Net",
+        "Task.Run",
+    })
+    {
+        if (pureDecision.Contains(forbidden, StringComparison.Ordinal))
+        {
+            errors.Add($"pure decision {pureDecisionPath} uses forbidden ambient capability: {forbidden}");
+        }
     }
 }
 

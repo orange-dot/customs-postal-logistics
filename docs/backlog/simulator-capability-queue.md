@@ -15,6 +15,11 @@ gate. The
 [Implementation Slice 1 backlog](implementation-slice-1.md) builds only the
 Conveyor Plant Simulator; the capabilities below remain outside that slice.
 
+`SQ-001` and `SQ-002` are now implemented through standalone simulator-ready
+Gate S and product-ready Gate R in the
+[Implementation Slice 2 x-ray backlog](implementation-slice-2-xray.md).
+Their integrated Gate A remains open. `SQ-003` through `SQ-005` remain queued.
+
 ## Capability map
 
 | Queue ID | Public simulator | Future product consumer | Public contract boundary |

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Xray.Contracts/Xray.Contracts.csproj" />
+    <ProjectReference Include="../Xray.Runtime/Xray.Runtime.csproj" />
+  </ItemGroup>
+</Project>
