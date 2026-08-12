@@ -1,5 +1,6 @@
 using CustomsPostalLogistics.LineHandling.Contracts;
 using CustomsPostalLogistics.LineHandling.Runtime;
+using CustomsPostalLogistics.Shared.Contracts;
 
 namespace Slice1Acceptance;
 

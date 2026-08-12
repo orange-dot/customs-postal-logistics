@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "linehandling.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Shared.Contracts": "[1.0.0, )"
+        }
+      },
+      "linehandling.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "LineHandling.Contracts": "[1.0.0, )"
+        }
+      },
+      "shared.contracts": {
+        "type": "Project"
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 using CustomsPostalLogistics.LineHandling.Contracts;
+using CustomsPostalLogistics.Shared.Contracts;
 using CustomsPostalLogistics.LineHandling.Runtime;
 
 namespace CenterRuntime.Host;

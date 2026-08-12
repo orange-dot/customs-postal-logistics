@@ -6,5 +6,10 @@
     <ProjectReference Include="../LineHandling.Contracts/LineHandling.Contracts.csproj" />
     <ProjectReference Include="../LineHandling.Runtime/LineHandling.Runtime.csproj" />
     <ProjectReference Include="../LineHandling.Modbus/LineHandling.Modbus.csproj" />
+    <ProjectReference Include="..\CenterRuntime.Postgres\CenterRuntime.Postgres.csproj" />
+    <ProjectReference Include="..\Xray.Contracts\Xray.Contracts.csproj" />
+    <ProjectReference Include="..\Xray.Runtime\Xray.Runtime.csproj" />
+    <ProjectReference Include="..\Xray.Serial\Xray.Serial.csproj" />
+    <ProjectReference Include="..\Xray.MatrixTcp\Xray.MatrixTcp.csproj" />
   </ItemGroup>
 </Project>

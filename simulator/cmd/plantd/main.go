@@ -39,10 +39,17 @@ func run() error {
 	controlAddress := flag.String("control-address", "127.0.0.1:18080", "non-production control listen address")
 	environment := flag.String("environment", "simulation", "must be simulation")
 	lane := flag.String("lane", "deterministic", "evidence lane label")
+	integratedV2 := flag.Bool("integrated-v2", false, "serve the explicit integrated line v2 profile")
 	flag.Parse()
 
 	if *environment != "simulation" {
 		return fmt.Errorf("environment %q rejected: simulator is non-production only", *environment)
+	}
+	if *integratedV2 {
+		if *profilePath == "" || *runID == "" {
+			return fmt.Errorf("profile and run-id are required for integrated v2")
+		}
+		return runIntegratedV2(*profilePath, *runID, *modbusAddress, *controlAddress)
 	}
 	if *profilePath == "" || *scenarioPath == "" || *runID == "" || *artifacts == "" {
 		return fmt.Errorf("profile, scenario, run-id, and artifacts are required")

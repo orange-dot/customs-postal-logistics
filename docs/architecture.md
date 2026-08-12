@@ -277,13 +277,29 @@ separate Matrix peer emulator exposes its application protocol over a plain
 TCP byte stream; it is not Modbus. Public mappings and frames are deliberately
 synthetic.
 
-The bounded x-ray implementation now includes standalone Go peers and probes,
+The bounded x-ray implementation includes standalone Go peers and probes,
 plus product-side `Xray.Contracts`, the pure `Xray.Runtime` correlation core,
 `Xray.Serial`, and `Xray.MatrixTcp`. Correlation state preserves station
 acquisition, display, evidence, clear, Matrix evidence, and every Matrix
 decision transition as separate facts. Product code references only its typed
-contracts; the still-open integrated gate will add Center Runtime
-orchestration and durable correlation without referencing simulator code.
+contracts. Slice 4 Gate A absorbs the integrated orchestration obligation and
+uses `SIM-014` and `SIM-015` as mandatory standalone prerequisites.
+
+For the Slice 4 import line, one active Center Runtime owns one Modbus session
+to the line/DP1/DP2 controller and one serial session to the x-ray controller.
+The line mailbox alone mutates the immutable multi-transit aggregate. Serial
+operation facts cannot move a transit: the upstream plant observation and
+compatible handoff acceptance are both required to activate x-ray ownership,
+and only the downstream plant observation returns it to the main line. The
+integrated runtime rejects x-ray v1 and does not downgrade automatically.
+
+PostgreSQL is the only Slice 4 runtime store. A dedicated advisory-lock
+connection fences one line owner, a persistent owner epoch accompanies every
+physical command, and aggregate revision plus owner epoch guard one atomic
+snapshot/event/effect transition. EF storage entities map explicitly to
+immutable domain snapshots; `xmin` remains only an additional storage
+concurrency token. A dedicated migrator owns schema changes, and the host has
+no database creation, migration, JSON, or in-memory fallback path.
 
 The public emulator catalogue also covers independent control, postal
 equipment, registration, EDI, customs/operator, and inter-centre peers.
@@ -319,6 +335,8 @@ Kubernetes is the canonical distributed simulation platform. Neither is a
 domain dependency, and Kubernetes is not required for the fast deterministic
 developer loop.
 
-No database, broker, consensus implementation, cloud, microservice split,
-actor-per-item topology, or event-sourcing framework is selected by this
-baseline. Each requires measured evidence and a separate ADR.
+ADR 0043 selects PostgreSQL with EF/Npgsql for Center Runtime Slice 4 state and
+history; it deliberately does not select full event sourcing. No broker,
+distributed consensus implementation, cloud, future microservice split, or
+actor-per-item topology is selected by this baseline. Each still requires
+measured evidence and a separate ADR.

@@ -28,6 +28,12 @@ type Device interface {
 	WriteHoldingRegister(address, value uint16, correlationID string) error
 }
 
+// MultiRegisterWriter is implemented only by profiles that define an atomic
+// function-16 command block. V1 devices intentionally keep rejecting FC16.
+type MultiRegisterWriter interface {
+	WriteHoldingRegisters(address uint16, values []uint16, correlationID string) error
+}
+
 type Server struct {
 	listener net.Listener
 	unitID   uint8
@@ -154,6 +160,9 @@ func (server *Server) handle(request []byte, correlationID string) ([]byte, bool
 		return nil, true
 	}
 	function := request[0]
+	if function == 16 {
+		return server.handleWriteMultipleRegisters(request, correlationID)
+	}
 	if len(request) != 5 {
 		return exception(function, 3), false
 	}
@@ -238,6 +247,36 @@ func (server *Server) handle(request []byte, correlationID string) ([]byte, bool
 	default:
 		return exception(function, 1), false
 	}
+}
+
+func (server *Server) handleWriteMultipleRegisters(request []byte, correlationID string) ([]byte, bool) {
+	writer, ok := server.device.(MultiRegisterWriter)
+	if !ok {
+		return exception(16, 1), false
+	}
+	if len(request) < 6 {
+		return exception(16, 3), false
+	}
+	address := binary.BigEndian.Uint16(request[1:3])
+	quantity := binary.BigEndian.Uint16(request[3:5])
+	byteCount := int(request[5])
+	if quantity == 0 || quantity > 123 || byteCount != int(quantity)*2 || len(request) != 6+byteCount {
+		return exception(16, 3), false
+	}
+	values := make([]uint16, quantity)
+	for index := range values {
+		values[index] = binary.BigEndian.Uint16(request[6+index*2:])
+	}
+	if err := writer.WriteHoldingRegisters(address, values, correlationID); errors.Is(err, ErrDisconnected) {
+		return nil, true
+	} else if err != nil {
+		return exception(16, exceptionCode(err)), false
+	}
+	response := make([]byte, 5)
+	response[0] = 16
+	binary.BigEndian.PutUint16(response[1:3], address)
+	binary.BigEndian.PutUint16(response[3:5], quantity)
+	return response, false
 }
 
 func packBits(bits []bool) []byte {

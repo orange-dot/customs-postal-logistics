@@ -1,7 +1,8 @@
 # Architecture Decision Records
 
-All inherited Slice 1 decisions and the successor multi-centre and simulation
-expansions are closed. ADR 0001 through ADR 0041 are `Accepted`. Accepted means
+All inherited Slice 1 decisions and the successor multi-centre, simulation,
+and integrated-line expansions are closed. ADR 0001 through ADR 0043 are
+`Accepted`. Accepted means
 a decision is binding for implementation; it does not mean implementation is
 complete.
 
@@ -48,6 +49,8 @@ complete.
 39. [ADR 0039](0039-use-modbus-tcp-raw-tcp-and-serial-equipment-boundaries.md) — Use Modbus TCP, raw TCP, and serial equipment boundaries.
 40. [ADR 0040](0040-build-delivery-slices-simulator-first.md) — Build delivery slices simulator first.
 41. [ADR 0041](0041-use-go-for-non-production-simulators.md) — Use Go for non-production simulators.
+42. [ADR 0042](0042-coordinate-main-line-and-xray-ownership.md) — Coordinate main line and x-ray ownership.
+43. [ADR 0043](0043-use-postgresql-transactional-runtime-state.md) — Use PostgreSQL transactional runtime state.
 
 ## Partial supersession
 

@@ -1,4 +1,5 @@
 using CustomsPostalLogistics.LineHandling.Contracts;
+using CustomsPostalLogistics.Shared.Contracts;
 using CustomsPostalLogistics.Xray.Contracts;
 using CustomsPostalLogistics.Xray.Runtime;
 

@@ -1,0 +1,28 @@
+{
+  "profileId": "synthetic-customs-v1",
+  "version": "1",
+  "environment": "simulation",
+  "transport": "http-json",
+  "principals": ["center-runtime-reader", "remote-authority-writer", "manual-operator-writer"],
+  "statementSources": ["automatic", "remote_authority", "manual_operator"],
+  "statementKinds": ["release_authorised", "control_required", "manual_inspection", "rejected"],
+  "ordering": ["stable_cursor", "source_sequence"],
+  "history": {
+    "appendOnly": true,
+    "gapBlocksRelease": true,
+    "correctionAddsStatement": true,
+    "manualResolutionIsScoped": true,
+    "manualResolutionIsRelease": false,
+    "laterRestrictionOpensEpisode": true
+  },
+  "requestIdentity": ["request_id", "canonical_request_hash"],
+  "failureVocabulary": [
+    "cursor_gap",
+    "statement_conflict",
+    "stale_statement",
+    "unauthenticated_principal",
+    "request_conflict"
+  ],
+  "claims": ["synthetic append-only customs authority lifecycle"],
+  "excludedClaims": ["production customs authority", "production authentication"]
+}

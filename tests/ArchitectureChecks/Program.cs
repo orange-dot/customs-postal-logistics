@@ -26,8 +26,13 @@ foreach (var project in Directory.EnumerateFiles(root, "*.csproj", SearchOption.
 
 RequireReferences(
     root,
-    "src/LineHandling.Contracts/LineHandling.Contracts.csproj",
+    "src/Shared.Contracts/Shared.Contracts.csproj",
     [],
+    errors);
+RequireReferences(
+    root,
+    "src/LineHandling.Contracts/LineHandling.Contracts.csproj",
+    ["../Shared.Contracts/Shared.Contracts.csproj"],
     errors);
 RequireReferences(
     root,
@@ -45,7 +50,10 @@ RequireReferences(
 RequireReferences(
     root,
     "src/Xray.Contracts/Xray.Contracts.csproj",
-    ["../LineHandling.Contracts/LineHandling.Contracts.csproj"],
+    [
+        "../LineHandling.Contracts/LineHandling.Contracts.csproj",
+        "../Shared.Contracts/Shared.Contracts.csproj",
+    ],
     errors);
 RequireReferences(
     root,
@@ -68,6 +76,34 @@ RequireReferences(
         "../Xray.Runtime/Xray.Runtime.csproj",
     ],
     errors);
+RequireReferences(
+    root,
+    "src/CenterRuntime.Postgres/CenterRuntime.Postgres.csproj",
+    [
+        "../LineHandling.Runtime/LineHandling.Runtime.csproj",
+        "../Shared.Contracts/Shared.Contracts.csproj",
+        "../Xray.Runtime/Xray.Runtime.csproj",
+    ],
+    errors);
+RequireReferences(
+    root,
+    "src/CenterRuntime.DatabaseMigrator/CenterRuntime.DatabaseMigrator.csproj",
+    ["../CenterRuntime.Postgres/CenterRuntime.Postgres.csproj"],
+    errors);
+RequireReferences(
+    root,
+    "src/CenterRuntime.Host/CenterRuntime.Host.csproj",
+    [
+        "../CenterRuntime.Postgres/CenterRuntime.Postgres.csproj",
+        "../LineHandling.Contracts/LineHandling.Contracts.csproj",
+        "../LineHandling.Modbus/LineHandling.Modbus.csproj",
+        "../LineHandling.Runtime/LineHandling.Runtime.csproj",
+        "../Xray.Contracts/Xray.Contracts.csproj",
+        "../Xray.MatrixTcp/Xray.MatrixTcp.csproj",
+        "../Xray.Runtime/Xray.Runtime.csproj",
+        "../Xray.Serial/Xray.Serial.csproj",
+    ],
+    errors);
 
 var publicType = new Regex(@"^public\s+(?:(?:sealed|readonly|abstract)\s+)*(?:class|record|struct|enum|interface|union)\b", RegexOptions.Multiline);
 foreach (var contractProject in new[] { "LineHandling.Contracts", "Xray.Contracts" })
@@ -83,10 +119,39 @@ foreach (var contractProject in new[] { "LineHandling.Contracts", "Xray.Contract
     }
 }
 
+var sharedContracts = Path.Combine(root, "src", "Shared.Contracts");
+var sharedPublicTypes = Directory.EnumerateFiles(sharedContracts, "*.cs")
+    .SelectMany(source => publicType.Matches(File.ReadAllText(source))
+        .Select(match => (File: Path.GetFileName(source), Declaration: match.Value)))
+    .ToArray();
+var expectedSharedFiles = new[]
+{
+    "HandlingCaseId.cs",
+    "PostalItemIdentifier.cs",
+    "TransitId.cs",
+};
+var actualSharedFiles = sharedPublicTypes.Select(type => type.File).Order(StringComparer.Ordinal).ToArray();
+if (!actualSharedFiles.SequenceEqual(expectedSharedFiles, StringComparer.Ordinal))
+{
+    errors.Add($"Shared.Contracts public surface must contain only the three identities: [{string.Join(", ", actualSharedFiles)}]");
+}
+foreach (var source in Directory.EnumerateFiles(sharedContracts, "*.cs"))
+{
+    var content = File.ReadAllText(source);
+    if (content.Contains("System.ComponentModel.DataAnnotations", StringComparison.Ordinal) ||
+        content.Contains("Microsoft.EntityFrameworkCore", StringComparison.Ordinal))
+    {
+        errors.Add($"Shared.Contracts must not contain persistence annotations: {Path.GetFileName(source)}");
+    }
+}
+
 foreach (var pureDecisionPath in new[]
 {
     "src/LineHandling.Runtime/LineControl.cs",
+    "src/LineHandling.Runtime/IntegratedLineDomain.cs",
+    "src/LineHandling.Runtime/RegistrationAndCustomsDomain.cs",
     "src/Xray.Runtime/XrayCorrelationControl.cs",
+    "src/Xray.Runtime/XrayOperationControl.cs",
 })
 {
     var pureDecision = File.ReadAllText(Path.Combine(
@@ -131,6 +196,40 @@ if (!lineController.Contains("SingleReader = true", StringComparison.Ordinal) ||
     errors.Add("LineController must retain a bounded single-reader input queue");
 }
 
+var integratedWorker = File.ReadAllText(Path.Combine(
+    root,
+    "src",
+    "CenterRuntime.Host",
+    "IntegratedCenterRuntimeWorker.cs"));
+if (!integratedWorker.Contains("BoundedChannelOptions", StringComparison.Ordinal) ||
+    !integratedWorker.Contains("SingleReader = singleReader", StringComparison.Ordinal))
+{
+    errors.Add("Integrated Center Runtime supervisor must use bounded owned loops.");
+}
+
+var integratedHost = File.ReadAllText(Path.Combine(root, "src", "CenterRuntime.Host", "IntegratedHost.cs"));
+foreach (var forbidden in new[] { "EnsureCreated", "Migrate(", "MigrateAsync", "FileLineSnapshotStore", "InMemoryLineSnapshotStore" })
+{
+    if (integratedHost.Contains(forbidden, StringComparison.Ordinal) ||
+        integratedWorker.Contains(forbidden, StringComparison.Ordinal))
+    {
+        errors.Add($"Integrated runtime must not migrate or select a fallback store: {forbidden}");
+    }
+}
+if (!File.ReadAllText(Path.Combine(root, "src", "CenterRuntime.Host", "IntegratedCenterProfile.cs"))
+        .Contains("forbids runtime downgrade", StringComparison.Ordinal))
+{
+    errors.Add("Integrated host must explicitly reject X-ray v1 downgrade.");
+}
+
+var physicalEffectSources = string.Join('\n',
+    Directory.EnumerateFiles(Path.Combine(root, "src", "CenterRuntime.Postgres"), "*.cs").Select(File.ReadAllText)
+        .Append(integratedWorker));
+if (physicalEffectSources.Contains("Delivered", StringComparison.Ordinal))
+{
+    errors.Add("Physical effect lifecycle must not use Delivered.");
+}
+
 if (errors.Count > 0)
 {
     foreach (var error in errors)
@@ -165,7 +264,7 @@ static void RequireReferences(
     var project = Path.Combine(root, relativeProject.Replace('/', Path.DirectorySeparatorChar));
     var document = XDocument.Load(project);
     var actual = document.Descendants("ProjectReference")
-        .Select(reference => reference.Attribute("Include")?.Value ?? string.Empty)
+        .Select(reference => (reference.Attribute("Include")?.Value ?? string.Empty).Replace('\\', '/'))
         .Order(StringComparer.Ordinal)
         .ToArray();
     var expected = expectedReferences.Order(StringComparer.Ordinal).ToArray();

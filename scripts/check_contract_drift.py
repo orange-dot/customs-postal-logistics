@@ -62,11 +62,58 @@ def main() -> int:
     if not required_event_kinds <= event_kinds:
         errors.append("Slice evidence schema is missing acceptance event kinds")
 
+    integrated = json.loads(
+        (ROOT / "contracts/simulation/synthetic-integrated-line-v2.json").read_text(encoding="utf-8")
+    )
+    integrated_source = (ROOT / "simulator/internal/integratedline/device.go").read_text(encoding="utf-8")
+    modbus_source = (ROOT / "src/LineHandling.Modbus/IntegratedModbusClient.cs").read_text(encoding="utf-8")
+    for value in (100, 200, 34, integrated["snapshotBlock"]["maxDp1Candidates"]):
+        if str(value) not in integrated_source or str(value) not in modbus_source:
+            errors.append(f"integrated Modbus v2 constant {value} drifted between profile, simulator, and adapter")
+    if integrated["physicalTruth"]["confirmations"] != [
+        "released_handoff_confirmed",
+        "customs_inspection_confirmed",
+        "customs_hold_confirmed",
+    ]:
+        errors.append("integrated Modbus v2 physical confirmation vocabulary drifted")
+
+    xray_v2 = json.loads(
+        (ROOT / "contracts/simulation/synthetic-xray-v2.json").read_text(encoding="utf-8")
+    )
+    xray_go = (ROOT / "simulator/internal/xrayserialv2/protocol.go").read_text(encoding="utf-8")
+    xray_cs = (ROOT / "src/Xray.Serial/XrayV2Wire.cs").read_text(encoding="utf-8")
+    if xray_v2["frame"]["frameVersion"] != 2 or "FrameVersion = byte(2)" not in xray_go or "frame[2] = 2" not in xray_cs:
+        errors.append("X-ray serial v2 frame version drifted")
+    for status in xray_v2["statuses"]:
+        if status not in xray_go:
+            errors.append(f"X-ray v2 simulator lacks status {status}")
+
+    schema = json.loads(
+        (ROOT / "contracts/simulation/schema/slice4-scenario-v1.schema.json").read_text(encoding="utf-8")
+    )
+    required_slice4 = set(schema["required"])
+    message_ids: set[str] = set()
+    for path in sorted((ROOT / "scenarios/slice4").glob("*.json")):
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if required_slice4 - value.keys():
+            errors.append(f"{path.name} lacks required Slice 4 scenario fields")
+        if value.get("profiles", {}).get("xray") != "synthetic-xray-v2":
+            errors.append(f"{path.name} does not pin X-ray v2")
+        for event in value.get("events", []):
+            message_id = event.get("messageId")
+            if message_id in message_ids:
+                errors.append(f"Slice 4 message ID is not globally stable: {message_id}")
+            message_ids.add(message_id)
+
+    shared_sources = sorted((ROOT / "src/Shared.Contracts").glob("*.cs"))
+    if [path.stem for path in shared_sources] != ["HandlingCaseId", "PostalItemIdentifier", "TransitId"]:
+        errors.append("Shared.Contracts surface drifted from the three allowed identities")
+
     if errors:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("Slice 1 contract drift check passed: product signals, SIM-013, and evidence vocabulary agree.")
+    print("Contract drift check passed: Slice 1 and Slice 4 profiles, adapters, scenarios, and shared identities agree.")
     return 0
 
 

@@ -25,6 +25,7 @@ func run() error {
 	fragmentation := flag.String("fragmentation", "whole_frame", "whole_frame, single_byte, split_prefix, or coalesced")
 	fault := flag.String("fault", "none", "typed stream fault to apply")
 	delay := flag.Duration("delay", 50*time.Millisecond, "delay used by delayed delivery")
+	messagePrefix := flag.String("message-prefix", "matrix-synthetic", "stable scenario message identity prefix")
 	environment := flag.String("environment", "simulation", "must be simulation")
 	flag.Parse()
 
@@ -35,6 +36,7 @@ func run() error {
 		Fragmentation: matrixpeer.Fragmentation(*fragmentation),
 		Fault:         matrixpeer.Fault(*fault),
 		Delay:         *delay,
+		MessagePrefix: *messagePrefix,
 	})
 	if err != nil {
 		return err

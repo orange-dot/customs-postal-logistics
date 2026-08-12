@@ -17,9 +17,10 @@ README = ROOT / "README.md"
 SIMULATION_BASELINE = ROOT / "docs" / "simulation.md"
 SLICE_1_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-1.md"
 SLICE_2_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-2-xray.md"
+SLICE_4_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-4-integrated-import-line.md"
 SIMULATOR_QUEUE = ROOT / "docs" / "backlog" / "simulator-capability-queue.md"
-ACCEPTED_ADR_NUMBERS = tuple(range(1, 42))
-SIMULATION_ADR_NUMBERS = tuple(range(33, 42))
+ACCEPTED_ADR_NUMBERS = tuple(range(1, 44))
+SIMULATION_ADR_NUMBERS = tuple(range(33, 44))
 LINK_PATTERN = re.compile(r"\[[^]]*\]\(([^)]+)\)")
 ADR_FILE_PATTERN = re.compile(r"^(?P<number>\d{4})-.+\.md$")
 ADR_HEADING_PATTERN = re.compile(
@@ -282,13 +283,13 @@ def validate_slice_2_backlog(errors: list[str]) -> None:
         return
 
     for required in (
-        "Status: Gates C, S, and R implemented; Gate A remains open",
+        "Status: Gates C, S, and R implemented; Gate A absorbed by Slice 4 Gate A",
         "ADR 0040",
         "SQ-001",
         "SQ-002",
         "python3 scripts/run_xray_simulator_gate.py",
         "artifacts/simulation/<SimulationRunId>/",
-        "Open integrated Gate A",
+        "Gate A — absorbed by Slice 4 Gate A",
     ):
         if required not in text:
             errors.append(
@@ -322,6 +323,57 @@ def validate_slice_2_backlog(errors: list[str]) -> None:
         errors.append("README.md: implementation Slice 2 x-ray backlog is not linked")
 
 
+def validate_slice_4_backlog(errors: list[str]) -> None:
+    try:
+        text = SLICE_4_BACKLOG.read_text(encoding="utf-8")
+    except OSError as error:
+        errors.append(f"docs/backlog/implementation-slice-4-integrated-import-line.md: {error}")
+        return
+
+    for required in (
+        "ADR 0042",
+        "ADR 0043",
+        "Gate R1 — durability",
+        "Gate R5 — host",
+        "python3 scripts/run_slice.py --slice 4",
+        "SIM-002",
+        "SIM-007",
+        "SIM-016",
+        "SIM-014",
+        "SIM-015",
+        "artifacts/simulation/<SimulationRunId>/",
+    ):
+        if required not in text:
+            errors.append(
+                "docs/backlog/implementation-slice-4-integrated-import-line.md: "
+                f"missing required contract text {required!r}"
+            )
+
+    for relative in (
+        "contracts/simulation/synthetic-integrated-line-v2.json",
+        "contracts/simulation/synthetic-xray-v2.json",
+        "contracts/simulation/synthetic-registration-v1.json",
+        "contracts/simulation/synthetic-customs-v1.json",
+        "contracts/simulation/schema/slice4-scenario-v1.schema.json",
+        "scenarios/slice4/SIM-002-collateral-inspection.json",
+        "scenarios/slice4/SIM-007-xray-gap-hold.json",
+        "scenarios/slice4/SIM-016-normal-release.json",
+        "scenarios/slice4/SIM-016-crash-after-commit.json",
+        "scenarios/slice4/SIM-016-crash-after-send.json",
+        "scenarios/slice4/SIM-016-crash-before-downstream-sensor.json",
+    ):
+        if not (ROOT / relative).is_file():
+            errors.append(f"Slice 4 contract references missing {relative}")
+
+    readme = README.read_text(encoding="utf-8")
+    expected_link = (
+        "[Implementation Slice 4 integrated import line]"
+        "(docs/backlog/implementation-slice-4-integrated-import-line.md)"
+    )
+    if expected_link not in readme:
+        errors.append("README.md: implementation Slice 4 backlog is not linked")
+
+
 def normalize_title(title: str) -> str:
     return " ".join(title.split()).casefold()
 
@@ -335,6 +387,7 @@ def main() -> int:
     validate_simulation_baseline(errors)
     validate_slice_1_backlog(errors)
     validate_slice_2_backlog(errors)
+    validate_slice_4_backlog(errors)
 
     if errors:
         for error in errors:

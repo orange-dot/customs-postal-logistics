@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "linehandling.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Shared.Contracts": "[1.0.0, )"
+        }
+      },
+      "shared.contracts": {
+        "type": "Project"
+      },
+      "xray.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "LineHandling.Contracts": "[1.0.0, )",
+          "Shared.Contracts": "[1.0.0, )"
+        }
+      },
+      "xray.matrixtcp": {
+        "type": "Project",
+        "dependencies": {
+          "Xray.Contracts": "[1.0.0, )",
+          "Xray.Runtime": "[1.0.0, )"
+        }
+      },
+      "xray.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "Xray.Contracts": "[1.0.0, )"
+        }
+      },
+      "xray.serial": {
+        "type": "Project",
+        "dependencies": {
+          "Xray.Contracts": "[1.0.0, )",
+          "Xray.Runtime": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

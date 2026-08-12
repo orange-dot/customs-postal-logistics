@@ -148,6 +148,13 @@ func TestReadRejectsUnboundedFrame(t *testing.T) {
 	}
 }
 
+func TestScenarioMessagePrefixProducesStableMessageIDs(t *testing.T) {
+	messages := roleMessages("decisions", "sim-016-matrix")
+	if len(messages) != 2 || messages[0].MessageID != "sim-016-matrix-001" || messages[1].MessageID != "sim-016-matrix-002" {
+		t.Fatalf("scenario message IDs=%v", []string{messages[0].MessageID, messages[1].MessageID})
+	}
+}
+
 func connectAndRead(t *testing.T, address, role string, count int) []Envelope {
 	t.Helper()
 	connection, err := net.DialTimeout("tcp", address, time.Second)

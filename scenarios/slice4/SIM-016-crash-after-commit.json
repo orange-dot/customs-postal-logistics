@@ -1,0 +1,26 @@
+{
+  "scenarioId": "SIM-016",
+  "variantId": "crash-after-transition-commit-before-dispatch",
+  "schemaVersion": "1",
+  "description": "The runtime restarts after committing the pending ClearXray effect and before dispatch; recovery claims the durable pending effect with the active lease.",
+  "seed": 4116,
+  "profiles": { "line": "synthetic-integrated-line-v2", "xray": "synthetic-xray-v2", "matrix": "matrix-synthetic-v1", "registration": "synthetic-registration-v1", "customs": "synthetic-customs-v1" },
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 12000,
+  "slice2Prerequisites": [
+    { "scenarioId": "SIM-014", "reviewedRunId": "xray-boundaries-20260811T184511Z" },
+    { "scenarioId": "SIM-015", "reviewedRunId": "xray-boundaries-20260811T184511Z" }
+  ],
+  "handlingCases": [{ "handlingCaseId": "40000000-0000-0000-0000-000000000116", "transitId": "transit-sim-016-crash-commit", "postalScheme": "synthetic", "postalValue": "Import-016-C1" }],
+  "events": [
+    { "atMs": 100, "kind": "registration_batch", "messageId": "sim-016-c1-registration", "caseRef": 0, "sourceSequence": 1, "value": "clear" },
+    { "atMs": 500, "kind": "xray_operation", "messageId": "sim-016-c1-clear", "caseRef": 0, "value": "pending" },
+    { "atMs": 900, "kind": "xray_operation", "messageId": "sim-016-c1-status", "caseRef": 0, "value": "not_seen_then_completed" },
+    { "atMs": 1300, "kind": "customs_statement", "messageId": "sim-016-c1-release", "caseRef": 0, "sourceSequence": 1, "value": "release_authorised" },
+    { "atMs": 1700, "kind": "dp2_occupancy", "messageId": "sim-016-c1-dp2", "caseRef": 0, "value": "known" },
+    { "atMs": 2000, "kind": "physical_confirmation", "messageId": "sim-016-c1-confirmed", "caseRef": 0, "value": "released_handoff_confirmed" }
+  ],
+  "crashCutPoint": "after_transition_commit_before_dispatch",
+  "expectedProjection": { "outcomes": ["transit-sim-016-crash-commit:ReleasedHandoff"], "activeRequirements": [], "customsHistoryHead": "release_authorised:1", "xrayStatus": "MainLineReturned", "dp2Decision": "Release", "physicalConfirmations": ["ReleasedHandoffConfirmed"] },
+  "expectedInvariants": ["pending_effect_survives_restart", "active_lease_required_for_claim", "no_blind_resend"]
+}

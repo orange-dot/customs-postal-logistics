@@ -68,8 +68,10 @@ decisions rather than copied predecessor ADRs.
 | [ADR 0039](adrs/0039-use-modbus-tcp-raw-tcp-and-serial-equipment-boundaries.md) | Accepted | Selects Modbus TCP for conveyor field I/O, plain/raw TCP for Matrix integration, and byte/frame-level RS-232 or RS-485 for x-ray equipment. |
 | [ADR 0040](adrs/0040-build-delivery-slices-simulator-first.md) | Accepted | Requires contract-ready and standalone simulator-ready gates before product consumer implementation, followed by real-product integration and complete evidence. |
 | [ADR 0041](adrs/0041-use-go-for-non-production-simulators.md) | Accepted | Allows pinned Go only for non-production simulator peers and tools while product code and public contracts remain on .NET. |
+| [ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md) | Accepted | Coordinates the main conveyor and x-ray black box through fenced Modbus/serial ownership while keeping controller operations separate from physical position truth. |
+| [ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md) | Accepted | Selects PostgreSQL state-plus-history storage, transactional transitions, advisory lease and fencing, inbox/outbox, and explicit physical-effect recovery for Slice 4. |
 
-All ADRs from 0001 through 0041 are closed and accepted. The partial
+All ADRs from 0001 through 0043 are closed and accepted. The partial
 supersessions above leave every other clause of ADRs 0015, 0019, 0024, 0034,
 0035, and 0037 in force.
 

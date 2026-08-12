@@ -1,0 +1,48 @@
+{
+  "scenarioId": "SIM-007",
+  "variantId": "xray-gap-restart-hold",
+  "schemaVersion": "1",
+  "description": "An x-ray correlation mismatch, customs source gap, and changed x-ray device epoch remain unresolved and produce a physical Customs Hold confirmation without release.",
+  "seed": 4007,
+  "profiles": {
+    "line": "synthetic-integrated-line-v2",
+    "xray": "synthetic-xray-v2",
+    "matrix": "matrix-synthetic-v1",
+    "registration": "synthetic-registration-v1",
+    "customs": "synthetic-customs-v1"
+  },
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 12000,
+  "slice2Prerequisites": [
+    { "scenarioId": "SIM-014", "reviewedRunId": "xray-boundaries-20260811T184511Z" },
+    { "scenarioId": "SIM-015", "reviewedRunId": "xray-boundaries-20260811T184511Z" }
+  ],
+  "handlingCases": [
+    { "handlingCaseId": "40000000-0000-0000-0000-000000000007", "transitId": "transit-sim-007", "postalScheme": "synthetic", "postalValue": "Import-007" }
+  ],
+  "events": [
+    { "atMs": 100, "kind": "registration_batch", "messageId": "sim-007-registration", "caseRef": 0, "sourceSequence": 1, "value": "clear" },
+    { "atMs": 300, "kind": "xray_upstream_departed", "messageId": "sim-007-upstream", "caseRef": 0 },
+    { "atMs": 400, "kind": "xray_operation", "messageId": "sim-007-wrong-handoff", "caseRef": 0, "value": "correlation_mismatch" },
+    { "atMs": 500, "kind": "xray_restart", "messageId": "sim-007-restart", "caseRef": 0 },
+    { "atMs": 700, "kind": "customs_statement", "messageId": "sim-007-seq-1", "caseRef": 0, "sourceSequence": 1, "value": "control_required" },
+    { "atMs": 800, "kind": "customs_gap", "messageId": "sim-007-gap", "caseRef": 0, "sourceSequence": 3, "value": "missing_2" },
+    { "atMs": 1000, "kind": "dp2_occupancy", "messageId": "sim-007-dp2", "caseRef": 0, "value": "known" },
+    { "atMs": 1200, "kind": "physical_confirmation", "messageId": "sim-007-hold-confirmed", "caseRef": 0, "value": "customs_hold_confirmed" }
+  ],
+  "crashCutPoint": null,
+  "expectedProjection": {
+    "outcomes": ["transit-sim-007:CustomsHold"],
+    "activeRequirements": ["transit-sim-007:Reconciliation"],
+    "customsHistoryHead": "gap:3",
+    "xrayStatus": "HandoffReconciliationRequired",
+    "dp2Decision": "Hold",
+    "physicalConfirmations": ["CustomsHoldConfirmed"]
+  },
+  "expectedInvariants": [
+    "changed_device_epoch_requires_reconciliation",
+    "source_gap_blocks_release",
+    "mismatch_blocks_release",
+    "hold_requires_physical_confirmation"
+  ]
+}

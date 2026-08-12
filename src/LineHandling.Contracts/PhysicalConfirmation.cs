@@ -1,3 +1,5 @@
+using CustomsPostalLogistics.Shared.Contracts;
+
 namespace CustomsPostalLogistics.LineHandling.Contracts;
 
 public sealed record PhysicalConfirmation(

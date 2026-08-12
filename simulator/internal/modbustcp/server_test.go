@@ -18,6 +18,16 @@ type testDevice struct {
 	inputs    []uint16
 }
 
+type multiWriteDevice struct{ *testDevice }
+
+func (device multiWriteDevice) WriteHoldingRegisters(address uint16, values []uint16, _ string) error {
+	if int(address)+len(values) > len(device.holding) {
+		return ErrIllegalAddress
+	}
+	copy(device.holding[int(address):], values)
+	return nil
+}
+
 func (device *testDevice) Connected() bool { return device.connected.Load() }
 
 func (device *testDevice) ReadCoils(address, quantity uint16, _ string) ([]bool, error) {
@@ -105,6 +115,23 @@ func TestServerReturnsBoundedExceptions(t *testing.T) {
 	}
 	if response := exchange(t, connection, []byte{16, 0, 0, 0, 1}); !slices.Equal(response, []byte{0x90, 1}) {
 		t.Fatalf("function exception %v", response)
+	}
+}
+
+func TestServerWritesAtomicFunction16OnlyForV2Device(t *testing.T) {
+	legacy := newTestDevice(nil, nil, make([]uint16, 4), nil)
+	legacyServer := &Server{unitID: 1, device: legacy}
+	request := []byte{16, 0, 0, 0, 2, 4, 0, 7, 0, 8}
+	response, _ := legacyServer.handle(request, "legacy")
+	if !slices.Equal(response, []byte{0x90, 1}) {
+		t.Fatalf("legacy FC16 response %v", response)
+	}
+
+	v2 := multiWriteDevice{newTestDevice(nil, nil, make([]uint16, 4), nil)}
+	v2Server := &Server{unitID: 1, device: v2}
+	response, _ = v2Server.handle(request, "v2")
+	if !slices.Equal(response, []byte{16, 0, 0, 0, 2}) || !slices.Equal(v2.holding[:2], []uint16{7, 8}) {
+		t.Fatalf("v2 FC16 response=%v registers=%v", response, v2.holding)
 	}
 }
 

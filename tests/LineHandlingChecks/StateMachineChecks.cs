@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CenterRuntime.Host;
 using CustomsPostalLogistics.LineHandling.Contracts;
 using CustomsPostalLogistics.LineHandling.Runtime;
+using CustomsPostalLogistics.Shared.Contracts;
 
 namespace LineHandlingChecks;
 

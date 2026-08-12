@@ -1,6 +1,6 @@
 # Implementation Slice 2 — X-ray Boundaries
 
-Status: Gates C, S, and R implemented; Gate A remains open (2026-08-11)
+Status: Gates C, S, and R implemented; Gate A absorbed by Slice 4 Gate A (2026-08-11)
 
 This bounded slice follows [ADR 0040](../adrs/0040-build-delivery-slices-simulator-first.md).
 It selects only `SQ-001` and `SQ-002` from the
@@ -22,8 +22,9 @@ becomes customs authority or physical release.
 
 This slice does not claim radiation, imaging, real vendor compatibility,
 customs authority, physical release, or a complete Center Runtime scenario.
-Those claims require hardware/private packs or the still-open integrated Gate
-A.
+Hardware claims still require hardware/private packs. The integration
+obligations are absorbed by Slice 4 Gate A and do not rewrite this slice's
+completed C/S/R history.
 
 ## Contract-ready Gate C
 
@@ -92,14 +93,15 @@ independently encoded fixtures and loopback TCP. Architecture checks enforce
 inward references, one public contract type per file, pure-core forbidden API
 rules, and the product-to-simulator prohibition.
 
-## Open integrated Gate A
+## Gate A — absorbed by Slice 4 Gate A
 
-Gate A intentionally remains open. It requires the real Center Runtime to own
-the x-ray station orchestration, durable correlation store, configuration,
-resource lifetime, and attributed evidence sink, then run the C# adapters
-against the accepted Go peers through checked-in `SIM-014` and `SIM-015`
-acceptance scenarios. Until that exists, the repository claims product-ready
-libraries and standalone peers, not an end-to-end x-ray workflow.
+The standalone Slice 2 Gate A is no longer scheduled independently. Slice 4
+Gate A owns the real Center Runtime orchestration, durable correlation,
+configuration, resource lifetime, and attributed evidence obligations. Its
+manifest must include fresh `SIM-014` and `SIM-015` standalone prerequisite run
+IDs before it may claim integrated acceptance. Until Slice 4 Gate A passes,
+this document continues to claim only the product-ready libraries and
+standalone peers described above.
 
 ## Remaining unknowns
 

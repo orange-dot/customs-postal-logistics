@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the canonical implementation Slice 1 acceptance gate."""
+"""Run a canonical implementation-slice acceptance gate."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class SliceFailure(RuntimeError):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Execute the canonical Slice 1 acceptance gate.")
+    parser = argparse.ArgumentParser(description="Execute a canonical implementation-slice acceptance gate.")
     parser.add_argument("--slice", type=int, required=True)
     parser.add_argument("--skip-docker", action="store_true")
     parser.add_argument(
@@ -38,8 +38,15 @@ def main() -> int:
         help="path to Go 1.26.5; when omitted, extract the cached toolchain with Podman",
     )
     args = parser.parse_args()
+    if args.slice == 4:
+        from run_slice4 import main as run_slice4
+
+        slice4_args = ["--go", args.go] if args.go else []
+        if args.skip_docker:
+            slice4_args.append("--skip-compose")
+        return run_slice4(slice4_args)
     if args.slice != 1:
-        parser.error("only --slice 1 is implemented")
+        parser.error("only --slice 1 and --slice 4 are implemented")
 
     gate_id = "slice1-gate-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     gate_dir = ROOT / "artifacts" / "slice1-gate" / gate_id

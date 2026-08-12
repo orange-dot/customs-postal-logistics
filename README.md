@@ -49,13 +49,14 @@ Sorting nor the Network Core can manufacture customs authority.
 ## Architecture status
 
 The inherited Slice 1 proposals, their review, and the multi-centre expansion
-decisions are closed as one coherent baseline. ADR 0001 through ADR 0041 are
+decisions are closed as one coherent baseline. ADR 0001 through ADR 0043 are
 accepted; no architecture proposal remains implicitly open:
 
 - [Architecture overview](docs/architecture.md)
 - [Simulation and emulation baseline](docs/simulation.md)
 - [Implementation Slice 1 backlog](docs/backlog/implementation-slice-1.md)
 - [Implementation Slice 2 x-ray backlog](docs/backlog/implementation-slice-2-xray.md)
+- [Implementation Slice 4 integrated import line](docs/backlog/implementation-slice-4-integrated-import-line.md)
 - [Simulator capability queue](docs/backlog/simulator-capability-queue.md)
 - [ADR closure and review resolution](docs/adr-closure.md)
 - [ADR index](docs/adrs/index.md)
@@ -76,12 +77,26 @@ implemented in the separately pinned Go module under `simulator/`. Product
 contracts, the functional line-control core, object-oriented I/O shell, host,
 and Modbus adapter use the pinned .NET 11 preview toolchain.
 
-The next bounded x-ray slice is implemented through product-ready Gate R.
+The bounded x-ray work is implemented through a product-ready milestone; it is
+not a separate Slice 3.
 Standalone Go serial-equipment and Matrix TCP peers pass their own
 simulator-ready gate. The C# contracts, pure correlation core, serial adapter,
-Matrix adapter, and focused checks are executable. Integrated Gate A remains
-open: the Center Runtime does not yet orchestrate these adapters, so this is
-not an end-to-end x-ray, customs, or release claim.
+Matrix adapter, and focused checks are executable. Its former integrated Gate
+A is absorbed by Slice 4 Gate A, with `SIM-014` and `SIM-015` retained as
+mandatory standalone prerequisites.
+
+Slice 4 adds the integrated Modbus/serial handoff contract and PostgreSQL
+transaction/lease contract. Its implementation and canonical acceptance path
+are tracked independently from Slice 2 history:
+
+```bash
+python3 scripts/run_slice.py --slice 4
+```
+
+The Slice 4 evidence claim is limited to the DP1 → x-ray → Customs → DP2
+import flow and the separately observed release, inspection, and hold physical
+terminals. It does not claim Postal Sorting, EDI, Independent Control,
+production compatibility, x-ray mechanics, or hardware safety.
 
 Validate the closed baseline with:
 

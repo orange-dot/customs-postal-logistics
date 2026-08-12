@@ -1,0 +1,49 @@
+{
+  "profileId": "synthetic-xray-v2",
+  "version": "2",
+  "environment": "simulation",
+  "transport": "serial-over-tcp-byte-bridge",
+  "frame": {
+    "magic": "XR",
+    "frameVersion": 2,
+    "maxPayloadBytes": 2048,
+    "integrity": "crc32",
+    "automaticDowngrade": false
+  },
+  "stationCapacity": 1,
+  "identity": ["xray_operation_id", "canonical_payload_hash", "device_epoch", "line_owner_epoch"],
+  "operationKinds": ["handoff", "acquisition", "clear", "return", "get_status"],
+  "statuses": [
+    "accepted",
+    "completed",
+    "not_seen",
+    "operation_conflict",
+    "operation_unknown_after_restart",
+    "device_busy",
+    "device_fault",
+    "return_ready"
+  ],
+  "events": [
+    "xray_handoff_recorded",
+    "xray_acquisition_recorded",
+    "xray_clear_recorded",
+    "xray_return_ready"
+  ],
+  "recovery": {
+    "sameIdentityAndPayloadReturnsPriorStatus": true,
+    "sameIdentityDifferentPayloadConflicts": true,
+    "sameEpochNotSeenAllowsIdenticalRetry": true,
+    "changedEpochRequiresReconciliation": true,
+    "blindRetry": false
+  },
+  "claims": [
+    "synthetic operation ledger and status handshake",
+    "capacity-one controller behaviour",
+    "restart epoch and response-loss recovery"
+  ],
+  "excludedClaims": [
+    "physical item position",
+    "radiation or imaging fidelity",
+    "production serial compatibility"
+  ]
+}

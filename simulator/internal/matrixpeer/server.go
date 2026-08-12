@@ -39,6 +39,7 @@ type Scenario struct {
 	Fragmentation Fragmentation
 	Fault         Fault
 	Delay         time.Duration
+	MessagePrefix string
 }
 
 func (scenario Scenario) Validate() error {
@@ -169,7 +170,7 @@ func (server *Server) serve(connection net.Conn) {
 }
 
 func (server *Server) frames(role string) ([][]byte, error) {
-	messages := roleMessages(role)
+	messages := roleMessages(role, server.scenario.MessagePrefix)
 	switch server.scenario.Fault {
 	case UnsupportedKind:
 		messages[0].Kind = "synthetic-unsupported"
@@ -201,7 +202,10 @@ func (server *Server) frames(role string) ([][]byte, error) {
 	return frames, nil
 }
 
-func roleMessages(role string) []Envelope {
+func roleMessages(role, prefix string) []Envelope {
+	if prefix == "" {
+		prefix = "matrix-synthetic"
+	}
 	kind := "decision"
 	body := []byte(`{"decision":"review","studyReference":"study-synthetic-001"}`)
 	if role == "evidence" {
@@ -211,12 +215,12 @@ func roleMessages(role string) []Envelope {
 	return []Envelope{
 		{
 			Version: "matrix-synthetic-v1", Kind: kind, Role: role,
-			MessageID: "matrix-synthetic-001", CorrelationID: "11111111111111111111111111111111",
+			MessageID: prefix + "-001", CorrelationID: "11111111111111111111111111111111",
 			SourceTime: "2026-08-11T10:00:00Z", Body: body,
 		},
 		{
 			Version: "matrix-synthetic-v1", Kind: kind, Role: role,
-			MessageID: "matrix-synthetic-002", CorrelationID: "22222222222222222222222222222222",
+			MessageID: prefix + "-002", CorrelationID: "22222222222222222222222222222222",
 			SourceTime: "2026-08-11T10:00:01Z", Body: body,
 		},
 	}

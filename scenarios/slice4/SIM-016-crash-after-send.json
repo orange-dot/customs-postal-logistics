@@ -1,0 +1,26 @@
+{
+  "scenarioId": "SIM-016",
+  "variantId": "crash-after-send-before-ack-persist",
+  "schemaVersion": "1",
+  "description": "The runtime restarts after serial bytes were sent but before acknowledgement persistence; status recovery observes the completed operation without blind resend.",
+  "seed": 4216,
+  "profiles": { "line": "synthetic-integrated-line-v2", "xray": "synthetic-xray-v2", "matrix": "matrix-synthetic-v1", "registration": "synthetic-registration-v1", "customs": "synthetic-customs-v1" },
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 12000,
+  "slice2Prerequisites": [
+    { "scenarioId": "SIM-014", "reviewedRunId": "xray-boundaries-20260811T184511Z" },
+    { "scenarioId": "SIM-015", "reviewedRunId": "xray-boundaries-20260811T184511Z" }
+  ],
+  "handlingCases": [{ "handlingCaseId": "40000000-0000-0000-0000-000000000216", "transitId": "transit-sim-016-crash-send", "postalScheme": "synthetic", "postalValue": "Import-016-C2" }],
+  "events": [
+    { "atMs": 100, "kind": "registration_batch", "messageId": "sim-016-c2-registration", "caseRef": 0, "sourceSequence": 1, "value": "clear" },
+    { "atMs": 500, "kind": "xray_operation", "messageId": "sim-016-c2-clear", "caseRef": 0, "value": "response_lost" },
+    { "atMs": 900, "kind": "xray_operation", "messageId": "sim-016-c2-status", "caseRef": 0, "value": "completed" },
+    { "atMs": 1300, "kind": "customs_statement", "messageId": "sim-016-c2-release", "caseRef": 0, "sourceSequence": 1, "value": "release_authorised" },
+    { "atMs": 1700, "kind": "dp2_occupancy", "messageId": "sim-016-c2-dp2", "caseRef": 0, "value": "known" },
+    { "atMs": 2000, "kind": "physical_confirmation", "messageId": "sim-016-c2-confirmed", "caseRef": 0, "value": "released_handoff_confirmed" }
+  ],
+  "crashCutPoint": "after_send_before_ack_persist",
+  "expectedProjection": { "outcomes": ["transit-sim-016-crash-send:ReleasedHandoff"], "activeRequirements": [], "customsHistoryHead": "release_authorised:1", "xrayStatus": "MainLineReturned", "dp2Decision": "Release", "physicalConfirmations": ["ReleasedHandoffConfirmed"] },
+  "expectedInvariants": ["dispatch_uncertain_is_not_success", "status_precedes_retry", "completed_operation_is_not_resent"]
+}

@@ -11,15 +11,18 @@ This document defines the simulation surface established and refined by
 [ADR 0038](adrs/0038-keep-core-and-center-control-in-the-system-under-test.md),
 [ADR 0039](adrs/0039-use-modbus-tcp-raw-tcp-and-serial-equipment-boundaries.md),
 and
-[ADR 0040](adrs/0040-build-delivery-slices-simulator-first.md), and
-[ADR 0041](adrs/0041-use-go-for-non-production-simulators.md).
+[ADR 0040](adrs/0040-build-delivery-slices-simulator-first.md),
+[ADR 0041](adrs/0041-use-go-for-non-production-simulators.md),
+[ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md), and
+[ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md).
 ADR 0038's partial supersession of ADRs 0034, 0035, and 0037 is recorded in the
 [ADR index](adrs/index.md). This is an implementation contract. The bounded
 Slice 1 conveyor plant, independent probe, Center Runtime integration, Podman
 protocol lane, and evidence validator now exist. The bounded x-ray serial and
-Matrix peers and product adapters also exist through Gate R; the remaining
-emulator catalogue, Kubernetes profile, web console, and integrated x-ray Gate
-A do not.
+Matrix peers and product adapters also exist through their product-ready
+milestone. Slice 4 owns the integrated x-ray/customs Gate A and retains the
+standalone x-ray run as a prerequisite. The remaining emulator catalogue,
+Kubernetes profile, and web console do not yet exist.
 
 ## Purpose
 
@@ -225,6 +228,7 @@ Private real-world fixtures and protocol captures never enter a public bundle.
 | `SIM-013 ModbusReconnectAndStaleState` | Disconnect, restart, rejected writes, and stale reads cannot become actuator action or route confirmation |
 | `SIM-014 XraySerialFramingFaults` | Both public RS-232 and RS-485 profiles preserve correlation and fail closed on partial, corrupt, late, or missing frames |
 | `SIM-015 MatrixTcpStreamFaults` | Arbitrary TCP segmentation, coalescing, duplicate input, reconnect, and uncorrelated messages preserve deterministic processing |
+| `SIM-016 IntegratedImportRelease` | DP1 batch resolution, plant/serial x-ray handoff, append-only Customs release, DP2 decision, and physical released-handoff confirmation remain separate recoverable facts |
 
 ## Current implementation status
 
@@ -262,9 +266,10 @@ The reviewed passing execution is
 `artifacts/simulation/xray-boundaries-20260811T184511Z/`.
 
 The corresponding product-side contracts, pure correlation decisions, serial
-adapter, Matrix adapter, and focused C# checks are product-ready. The x-ray
-slice's integrated Gate A remains open until the real Center Runtime composes
-those adapters with a durable correlation store and produces complete
-cross-process acceptance evidence. No current x-ray run claims radiation,
-image formation, real equipment compatibility, customs authority, or physical
-release.
+adapter, Matrix adapter, and focused C# checks are product-ready. Their former
+integrated Gate A is absorbed by Slice 4. Slice 4 adds the v2 integrated plant,
+x-ray, Registration, and Customs peers, PostgreSQL/migrator profile, and the
+canonical `python3 scripts/run_slice.py --slice 4` evidence path. Its three
+physical terminal claims are limited to the import flow. No run claims
+radiation, image formation, real equipment compatibility, Postal Sorting,
+EDI, Independent Control, or hardware safety.

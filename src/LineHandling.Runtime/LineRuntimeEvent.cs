@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CustomsPostalLogistics.LineHandling.Contracts;
+using CustomsPostalLogistics.Shared.Contracts;
 
 namespace CustomsPostalLogistics.LineHandling.Runtime;
 

@@ -1,0 +1,26 @@
+{
+  "profileId": "synthetic-registration-v1",
+  "version": "1",
+  "environment": "simulation",
+  "transport": "http-json",
+  "operation": "batch_lookup",
+  "maxCandidates": 4,
+  "requestIdentity": ["request_id", "canonical_request_hash"],
+  "responseFacts": [
+    "message_id",
+    "source_revision",
+    "snapshot_time",
+    "alias_groups",
+    "field_statuses",
+    "freshness",
+    "application_decision"
+  ],
+  "fieldStatuses": ["present", "absent", "invalid", "conflicting", "corrected"],
+  "applicationDecisions": ["clear", "outward", "not_ready", "unidentified", "ambiguous"],
+  "idempotency": {
+    "sameIdentityAndHashReturnsPriorResult": true,
+    "sameIdentityDifferentHashConflicts": true
+  },
+  "claims": ["synthetic coherent DP1 batch registration lookup"],
+  "excludedClaims": ["production registration schema", "production identity authority"]
+}

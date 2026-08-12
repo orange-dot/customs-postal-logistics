@@ -1,0 +1,98 @@
+{
+  "profileId": "synthetic-integrated-line-v2",
+  "version": "2",
+  "environment": "simulation",
+  "transport": "modbus-tcp",
+  "unitId": 1,
+  "owner": {
+    "oneSessionPerActiveOwner": true,
+    "epochBits": 64,
+    "commandSequenceBits": 64,
+    "rejectOlderEpoch": true
+  },
+  "commandBlock": {
+    "holdingRegisterStart": 100,
+    "registerCount": 18,
+    "fields": [
+      { "name": "owner_epoch", "offset": 0, "registers": 4 },
+      { "name": "command_sequence", "offset": 4, "registers": 4 },
+      { "name": "effect_id_hash", "offset": 8, "registers": 4 },
+      { "name": "payload_hash", "offset": 12, "registers": 4 },
+      { "name": "command_kind", "offset": 16, "registers": 1 },
+      { "name": "commit", "offset": 17, "registers": 1 }
+    ],
+    "commandKinds": [
+      "handoff_to_xray",
+      "dp2_release",
+      "dp2_inspection",
+      "dp2_hold"
+    ]
+  },
+  "acknowledgementBlock": {
+    "inputRegisterStart": 100,
+    "registerCount": 10,
+    "fields": [
+      { "name": "owner_epoch", "offset": 0, "registers": 4 },
+      { "name": "command_sequence", "offset": 4, "registers": 4 },
+      { "name": "command_status", "offset": 8, "registers": 1 },
+      { "name": "command_seen", "offset": 9, "registers": 1 }
+    ],
+    "statuses": ["none", "accepted", "completed", "stale_epoch", "conflict", "rejected"]
+  },
+  "snapshotBlock": {
+    "inputRegisterStart": 200,
+    "registerCount": 34,
+    "headerRegisters": 4,
+    "stableSequenceEven": true,
+    "matchingHeadersRequired": true,
+    "maxDp1Candidates": 4,
+    "fields": [
+      "header_epoch_before",
+      "header_sequence_before",
+      "source_revision",
+      "snapshot_age_ms",
+      "dp1_candidate_count",
+      "dp1_candidate_overflow",
+      "dp1_candidate_hashes",
+      "xray_upstream_boundary",
+      "xray_downstream_boundary",
+      "dp2_occupancy_count",
+      "dp2_occupancy_consistent",
+      "release_confirmation",
+      "inspection_confirmation",
+      "hold_confirmation",
+      "header_epoch_after",
+      "header_sequence_after"
+    ]
+  },
+  "physicalTruth": {
+    "plantSuppliesTransitIds": false,
+    "confirmations": [
+      "released_handoff_confirmed",
+      "customs_inspection_confirmed",
+      "customs_hold_confirmed"
+    ]
+  },
+  "failureVocabulary": [
+    "stale_owner_epoch",
+    "command_conflict",
+    "dispatch_uncertain",
+    "command_not_seen",
+    "torn_snapshot",
+    "candidate_overflow",
+    "snapshot_stale",
+    "occupancy_unknown",
+    "occupancy_mismatch"
+  ],
+  "claims": [
+    "synthetic integrated Modbus command and observation semantics",
+    "owner epoch fencing",
+    "coherent bounded snapshots",
+    "separate command acknowledgement and physical confirmation"
+  ],
+  "excludedClaims": [
+    "production register compatibility",
+    "hardware safety",
+    "production timing"
+  ]
+}

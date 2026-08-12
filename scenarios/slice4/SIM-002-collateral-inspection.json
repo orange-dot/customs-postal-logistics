@@ -1,0 +1,50 @@
+{
+  "scenarioId": "SIM-002",
+  "variantId": "collateral-inspection",
+  "schemaVersion": "1",
+  "description": "A release-ready transit shares DP2 with a manual-inspection transit, so the set-valued restrictive command physically diverts both while preserving the first transit's legal disposition.",
+  "seed": 4002,
+  "profiles": {
+    "line": "synthetic-integrated-line-v2",
+    "xray": "synthetic-xray-v2",
+    "matrix": "matrix-synthetic-v1",
+    "registration": "synthetic-registration-v1",
+    "customs": "synthetic-customs-v1"
+  },
+  "clockMode": "virtual",
+  "maxSimulationTimeMs": 12000,
+  "slice2Prerequisites": [
+    { "scenarioId": "SIM-014", "reviewedRunId": "xray-boundaries-20260811T184511Z" },
+    { "scenarioId": "SIM-015", "reviewedRunId": "xray-boundaries-20260811T184511Z" }
+  ],
+  "handlingCases": [
+    { "handlingCaseId": "40000000-0000-0000-0000-000000000021", "transitId": "transit-sim-002-release", "postalScheme": "synthetic", "postalValue": "Import-002-A" },
+    { "handlingCaseId": "40000000-0000-0000-0000-000000000022", "transitId": "transit-sim-002-manual", "postalScheme": "synthetic", "postalValue": "Import-002-B" }
+  ],
+  "events": [
+    { "atMs": 100, "kind": "registration_batch", "messageId": "sim-002-registration", "sourceSequence": 1, "value": "clear" },
+    { "atMs": 300, "kind": "xray_operation", "messageId": "sim-002-xray-a", "caseRef": 0, "value": "completed" },
+    { "atMs": 400, "kind": "xray_operation", "messageId": "sim-002-xray-b", "caseRef": 1, "value": "completed" },
+    { "atMs": 600, "kind": "customs_statement", "messageId": "sim-002-release", "caseRef": 0, "sourceSequence": 1, "value": "release_authorised" },
+    { "atMs": 700, "kind": "customs_statement", "messageId": "sim-002-manual", "caseRef": 1, "sourceSequence": 2, "value": "manual_inspection" },
+    { "atMs": 900, "kind": "dp2_occupancy", "messageId": "sim-002-occupancy", "value": "two_known" },
+    { "atMs": 1100, "kind": "physical_confirmation", "messageId": "sim-002-inspection-confirmed", "value": "customs_inspection_confirmed" }
+  ],
+  "crashCutPoint": null,
+  "expectedProjection": {
+    "outcomes": [
+      "transit-sim-002-release:DivertedAsCollateral",
+      "transit-sim-002-manual:CustomsInspection"
+    ],
+    "activeRequirements": ["transit-sim-002-manual:ManualInspection"],
+    "customsHistoryHead": "manual_inspection:2",
+    "xrayStatus": "MainLineReturned",
+    "dp2Decision": "Inspection",
+    "physicalConfirmations": ["CustomsInspectionConfirmed"]
+  },
+  "expectedInvariants": [
+    "restrictive_occupant_dominates_surface",
+    "collateral_keeps_legal_disposition",
+    "inspection_requires_physical_confirmation"
+  ]
+}

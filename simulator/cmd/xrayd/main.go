@@ -21,16 +21,25 @@ func main() {
 }
 
 func run() error {
+	version := flag.Int("version", 1, "synthetic serial contract version: 1 or 2")
 	mode := flag.String("mode", "rs232", "synthetic serial profile: rs232 or rs485")
 	address := flag.Uint("device-address", 17, "RS-485 synthetic device address")
 	fault := flag.String("fault", "none", "typed fault to apply")
 	delay := flag.Duration("delay", 50*time.Millisecond, "delay used by late responses")
 	chunkBytes := flag.Int("chunk-bytes", 0, "maximum bytes per serial write; zero writes a full frame")
 	environment := flag.String("environment", "simulation", "must be simulation")
+	listenAddress := flag.String("listen-address", "127.0.0.1:17001", "v2 serial byte-bridge listen address")
+	controlAddress := flag.String("control-address", "127.0.0.1:17002", "v2 non-production control listen address")
 	flag.Parse()
 
 	if *environment != "simulation" {
 		return fmt.Errorf("environment %q rejected: x-ray simulator is non-production only", *environment)
+	}
+	if *version == 2 {
+		return runV2(*listenAddress, *controlAddress)
+	}
+	if *version != 1 {
+		return fmt.Errorf("unsupported x-ray contract version %d", *version)
 	}
 	profile := xrayserial.Profile{Mode: xrayserial.Mode(*mode), MaxPayload: 1024}
 	if profile.Mode == xrayserial.RS485 {
