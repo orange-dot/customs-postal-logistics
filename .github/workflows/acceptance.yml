@@ -35,7 +35,6 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       GOTOOLCHAIN: local
-      PODMAN_COMPOSE_PROVIDER: /usr/bin/podman-compose
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -56,12 +55,17 @@ jobs:
           cache: true
           cache-dependency-path: simulator/go.sum
 
-      - name: Install rootless Podman Compose
+      - name: Install pinned rootless Podman Compose
         run: |
           sudo apt-get update
-          sudo apt-get install --yes podman podman-compose uidmap slirp4netns fuse-overlayfs
+          sudo apt-get install --yes podman uidmap slirp4netns fuse-overlayfs python3-venv
+          python3 -m venv "${RUNNER_TEMP}/podman-compose"
+          "${RUNNER_TEMP}/podman-compose/bin/pip" install \
+            --require-hashes \
+            --requirement .github/podman-compose-requirements.txt
+          echo "PODMAN_COMPOSE_PROVIDER=${RUNNER_TEMP}/podman-compose/bin/podman-compose" >> "${GITHUB_ENV}"
           podman info --format json >/dev/null
-          podman compose version
+          PODMAN_COMPOSE_PROVIDER="${RUNNER_TEMP}/podman-compose/bin/podman-compose" podman compose version
 
       - name: Run Slice 1 acceptance
         if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'slice1'
