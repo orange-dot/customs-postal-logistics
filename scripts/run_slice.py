@@ -218,6 +218,7 @@ def run_podman(
         "SIM_SCENARIO_PATH": str(SCENARIO.resolve()),
         "SIM_PLANT_SCENARIO_PATH": str(plant_input.resolve()),
         "SIM_ARTIFACTS_PATH": str(bundle.resolve()),
+        "CENTER_IMAGE": f"localhost/{project}-center:latest",
     }
     compose_log = bundle / "logs/compose.log"
     command = [
@@ -234,7 +235,7 @@ def run_podman(
         "coordinator",
     ]
     try:
-        run_command(command, ROOT, compose_environment, compose_log, timeout=600)
+        run_command(command, ROOT, compose_environment, compose_log, timeout=1200)
     finally:
         subprocess.run(
             [

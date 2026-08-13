@@ -40,6 +40,7 @@ services:
     stop_grace_period: 8s
 
   center-runtime:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
     build:
       context: ../..
       dockerfile: CenterRuntime.Dockerfile
@@ -74,9 +75,7 @@ services:
     stop_grace_period: 8s
 
   coordinator:
-    build:
-      context: ../..
-      dockerfile: CenterRuntime.Dockerfile
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
     entrypoint: ["/app/coordinator/Slice1Acceptance"]
     command:
       - --mode
