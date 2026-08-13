@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -294,27 +295,54 @@ def run_compose(
             timeout=900,
         )
         run(
-            [*base, "up", "-d", "postgres", "plant", "xray", "matrix", "registration", "customs", "migrator", "center-runtime"],
+            [
+                *base,
+                "up",
+                "-d",
+                "--no-deps",
+                "postgres",
+                "plant",
+                "xray",
+                "matrix",
+                "registration",
+                "customs",
+            ],
             ROOT,
             compose_environment,
             compose_log,
             timeout=900,
         )
-        run(
-            [*base, "exec", "-T", "center-runtime", "/app/center/CenterRuntime.Host", "healthcheck", "--url", "http://127.0.0.1:18081/health/live"],
-            ROOT,
+        wait_for_postgres(
+            base,
             compose_environment,
-            gate_dir / "logs/center-live.log",
+            gate_dir / "logs/postgres-ready.log",
+            "postgres",
+            "center_runtime",
         )
         run(
-            [*base, "run", "--rm", "scenario-coordinator"],
+            [*base, "run", "--rm", "--no-deps", "migrator"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/migrator.log",
+            timeout=180,
+        )
+        run(
+            [*base, "up", "-d", "--no-deps", "center-runtime"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/center-start.log",
+            timeout=180,
+        )
+        wait_for_center(base, compose_environment, gate_dir / "logs/center-live.log")
+        run(
+            [*base, "run", "--rm", "--no-deps", "scenario-coordinator"],
             ROOT,
             compose_environment,
             gate_dir / "logs/scenario-coordinator.log",
             timeout=120,
         )
         run(
-            [*base, "run", "--rm", "slice4-projection-reader"],
+            [*base, "run", "--rm", "--no-deps", "slice4-projection-reader"],
             ROOT,
             compose_environment,
             gate_dir / "logs/slice4-projection-reader.log",
@@ -351,6 +379,9 @@ def run_compose(
                 "registration-probe.log",
                 "customs-probe.log",
                 "postgres-check.log",
+                "postgres-ready.log",
+                "migrator.log",
+                "center-start.log",
                 "center-live.log",
                 "scenario-coordinator.log",
                 "slice4-projection-reader.log",
@@ -385,6 +416,64 @@ def find_normal_virtual(runs: list[Path]) -> Path:
         if read_json(bundle / "run-manifest.json")["variantId"] == "normal-release"
         and read_json(bundle / "run-manifest.json")["evidenceLane"] == "test-only-transactional-port"
     )
+
+
+def wait_for_postgres(
+    base: list[str],
+    environment: dict[str, str],
+    log: Path,
+    service: str,
+    database: str,
+) -> None:
+    wait_for_service_command(
+        [*base, "exec", "-T", service, "pg_isready", "-U", "center_runtime", "-d", database],
+        environment,
+        log,
+        f"PostgreSQL service {service}",
+    )
+
+
+def wait_for_center(base: list[str], environment: dict[str, str], log: Path) -> None:
+    wait_for_service_command(
+        [
+            *base,
+            "exec",
+            "-T",
+            "center-runtime",
+            "/app/center/CenterRuntime.Host",
+            "healthcheck",
+            "--url",
+            "http://127.0.0.1:18081/health/live",
+        ],
+        environment,
+        log,
+        "Center Runtime",
+    )
+
+
+def wait_for_service_command(
+    command: list[str],
+    environment: dict[str, str],
+    log: Path,
+    subject: str,
+) -> None:
+    deadline = time.monotonic() + 60
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("w", encoding="utf-8") as stream:
+        while time.monotonic() < deadline:
+            result = subprocess.run(
+                command,
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+            if result.returncode == 0:
+                return
+            time.sleep(0.1)
+    raise Slice4Failure(f"{subject} did not become ready for the Slice 4 Compose lane")
 
 
 def compare_projection(left: Path, right: Path) -> None:

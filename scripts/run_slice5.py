@@ -393,6 +393,7 @@ def run_compose(
                 *base,
                 "up",
                 "-d",
+                "--no-deps",
                 "postgres",
                 "postgres-check-db",
                 "plant",
@@ -401,15 +402,53 @@ def run_compose(
                 "matrix",
                 "registration",
                 "customs",
-                "migrator",
-                "postgres-check-migrator",
-                "plan-import",
-                "center-runtime",
             ],
             ROOT,
             compose_environment,
             gate_dir / "logs/compose-up.log",
             timeout=900,
+        )
+        wait_for_postgres(
+            base,
+            compose_environment,
+            gate_dir / "logs/postgres-ready.log",
+            "postgres",
+            "center_runtime",
+        )
+        wait_for_postgres(
+            base,
+            compose_environment,
+            gate_dir / "logs/postgres-check-ready.log",
+            "postgres-check-db",
+            "center_runtime_checks",
+        )
+        run(
+            [*base, "run", "--rm", "--no-deps", "migrator"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/migrator.log",
+            timeout=180,
+        )
+        run(
+            [*base, "run", "--rm", "--no-deps", "postgres-check-migrator"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/postgres-check-migrator.log",
+            timeout=180,
+        )
+        run(
+            [*base, "run", "--rm", "--no-deps", "plan-import"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/plan-import.log",
+            timeout=180,
+        )
+        run(
+            [*base, "up", "-d", "--no-deps", "center-runtime"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/center-start.log",
+            timeout=180,
         )
         wait_for_center(base, compose_environment, gate_dir / "logs/center-live.log")
         run(
@@ -457,6 +496,12 @@ def run_compose(
         for source in gate_dir.glob("logs/*.log"):
             if source.name in {
                 "compose-up.log",
+                "postgres-ready.log",
+                "postgres-check-ready.log",
+                "migrator.log",
+                "postgres-check-migrator.log",
+                "plan-import.log",
+                "center-start.log",
                 "center-live.log",
                 "scenario-coordinator.log",
                 "slice5-projection-reader.log",
@@ -610,17 +655,45 @@ def inspect_image(tag: str, environment: dict[str, str]) -> str:
 
 
 def wait_for_center(base: list[str], environment: dict[str, str], log: Path) -> None:
+    wait_for_service_command(
+        [
+            *base,
+            "exec",
+            "-T",
+            "center-runtime",
+            "/app/center/CenterRuntime.Host",
+            "healthcheck",
+            "--url",
+            "http://127.0.0.1:18081/health/live",
+        ],
+        environment,
+        log,
+        "Center Runtime",
+    )
+
+
+def wait_for_postgres(
+    base: list[str],
+    environment: dict[str, str],
+    log: Path,
+    service: str,
+    database: str,
+) -> None:
+    wait_for_service_command(
+        [*base, "exec", "-T", service, "pg_isready", "-U", "center_runtime", "-d", database],
+        environment,
+        log,
+        f"PostgreSQL service {service}",
+    )
+
+
+def wait_for_service_command(
+    command: list[str],
+    environment: dict[str, str],
+    log: Path,
+    subject: str,
+) -> None:
     deadline = time.monotonic() + 60
-    command = [
-        *base,
-        "exec",
-        "-T",
-        "center-runtime",
-        "/app/center/CenterRuntime.Host",
-        "healthcheck",
-        "--url",
-        "http://127.0.0.1:18081/health/live",
-    ]
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("w", encoding="utf-8") as stream:
         while time.monotonic() < deadline:
@@ -636,7 +709,7 @@ def wait_for_center(base: list[str], environment: dict[str, str], log: Path) -> 
             if result.returncode == 0:
                 return
             time.sleep(0.1)
-    raise Slice5Failure("Center Runtime did not become live for the Slice 5 Compose lane")
+    raise Slice5Failure(f"{subject} did not become ready for the Slice 5 Compose lane")
 
 
 def resolve_go(value: str | None) -> tuple[str, tempfile.TemporaryDirectory[str] | None]:
