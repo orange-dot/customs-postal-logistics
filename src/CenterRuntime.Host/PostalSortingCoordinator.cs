@@ -727,15 +727,15 @@ public sealed class PostalSortingCoordinator : BackgroundService
         PostalPhysicalEffect effect,
         CancellationToken cancellationToken)
     {
+        var expectedLineRevision = _lineWorker.CurrentSnapshot?.AggregateRevision
+            ?? throw new InvalidOperationException("Line snapshot unavailable for authorization.");
         PostalAuthorizationResult result = new(
             PostalAuthorizationDisposition.RevisionConflict,
-            0,
+            expectedLineRevision,
             sortCase.AggregateRevision,
             null);
-        for (var attempt = 0; attempt < 4; attempt++)
+        for (var attempt = 0; attempt < 8; attempt++)
         {
-            var line = _lineWorker.CurrentSnapshot
-                ?? throw new InvalidOperationException("Line snapshot unavailable for authorization.");
             result = await _lineWorker.AuthorizePostalEffectAsync(
                 new PostalAuthorizationRequest(
                     _profile.LineId,
@@ -743,7 +743,7 @@ public sealed class PostalSortingCoordinator : BackgroundService
                     sortCase.RouteIntentId,
                     effect.EffectId,
                     _lineWorker.OwnerEpoch,
-                    line.AggregateRevision,
+                    expectedLineRevision,
                     sortCase.AggregateRevision,
                     _profile.PostalTopologyDigest,
                     _timeProvider.GetUtcNow()),
@@ -752,6 +752,11 @@ public sealed class PostalSortingCoordinator : BackgroundService
             {
                 return result;
             }
+            if (result.CaseRevision != sortCase.AggregateRevision || result.LineRevision <= 0)
+            {
+                return result;
+            }
+            expectedLineRevision = result.LineRevision;
         }
         return result;
     }

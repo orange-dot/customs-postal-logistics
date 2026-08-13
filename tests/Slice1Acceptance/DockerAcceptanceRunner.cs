@@ -23,9 +23,10 @@ internal static class DockerAcceptanceRunner
         timeline.Record("scenario_started", "sim-013");
 
         var stopwatch = Stopwatch.StartNew();
+        var scheduleDelay = TimeSpan.Zero;
         foreach (var action in scenario.Actions)
         {
-            await WaitUntilAsync(stopwatch, action.AtMs, cancellationToken).ConfigureAwait(false);
+            await WaitUntilAsync(stopwatch, action.AtMs, scheduleDelay, cancellationToken).ConfigureAwait(false);
             timeline.Record(
                 "scenario_action",
                 $"scenario-{action.AtMs:D4}-{action.Kind}",
@@ -37,10 +38,27 @@ internal static class DockerAcceptanceRunner
             else
             {
                 await ApplyPlantActionAsync(client, arguments.PlantControlUrl!, action, cancellationToken).ConfigureAwait(false);
+                if (action.Kind == "restart_plant")
+                {
+                    var recoveryStartedAt = stopwatch.Elapsed;
+                    await WaitForRestartRecoveryAsync(
+                        client,
+                        $"{arguments.CenterUrl}/health/ready",
+                        cancellationToken).ConfigureAwait(false);
+                    scheduleDelay += stopwatch.Elapsed - recoveryStartedAt;
+                }
             }
         }
 
-        await WaitUntilAsync(stopwatch, scenario.MaxSimulationTimeMs, cancellationToken).ConfigureAwait(false);
+        await WaitUntilAsync(
+            stopwatch,
+            scenario.MaxSimulationTimeMs,
+            scheduleDelay,
+            cancellationToken).ConfigureAwait(false);
+        await WaitReadyAsync(
+            client,
+            $"{arguments.CenterUrl}/health/ready",
+            cancellationToken).ConfigureAwait(false);
         timeline.Record(
             "scenario_completed",
             "sim-013",
@@ -56,26 +74,45 @@ internal static class DockerAcceptanceRunner
         CancellationToken cancellationToken)
     {
         var movement = action.Movement ?? throw new InvalidDataException("submit_movement requires movement");
-        using var response = await client.PostAsJsonAsync(
-            $"{centerUrl}/simulation/v1/movements",
-            movement,
-            cancellationToken).ConfigureAwait(false);
-        var status = response.StatusCode switch
+        for (var attempt = 0; attempt < 20; attempt++)
         {
-            HttpStatusCode.Accepted => "queued",
-            HttpStatusCode.Conflict => "busy",
-            HttpStatusCode.ServiceUnavailable => "unavailable",
-            _ => $"http-{(int)response.StatusCode}",
-        };
-        timeline.Record(
-            "movement_submitted",
-            movement.CorrelationId,
-            movement.TransitId,
-            new Dictionary<string, object?> { ["status"] = status, ["intentId"] = movement.IntentId });
-        if (movement.IntentId == "intent-final" && response.StatusCode != HttpStatusCode.Accepted)
-        {
-            throw new InvalidOperationException($"Final movement was not queued: {status}.");
+            using var response = await client.PostAsJsonAsync(
+                $"{centerUrl}/simulation/v1/movements",
+                movement,
+                cancellationToken).ConfigureAwait(false);
+            var status = response.StatusCode switch
+            {
+                HttpStatusCode.Accepted => "queued",
+                HttpStatusCode.Conflict => "busy",
+                HttpStatusCode.ServiceUnavailable => "unavailable",
+                _ => $"http-{(int)response.StatusCode}",
+            };
+            var finalMovement = movement.IntentId == "intent-final";
+            if (finalMovement
+                && response.StatusCode == HttpStatusCode.ServiceUnavailable
+                && attempt < 19)
+            {
+                await WaitReadyAsync(
+                    client,
+                    $"{centerUrl}/health/ready",
+                    cancellationToken,
+                    minimumAttempts: 1).ConfigureAwait(false);
+                continue;
+            }
+
+            timeline.Record(
+                "movement_submitted",
+                movement.CorrelationId,
+                movement.TransitId,
+                new Dictionary<string, object?> { ["status"] = status, ["intentId"] = movement.IntentId });
+            if (finalMovement && response.StatusCode != HttpStatusCode.Accepted)
+            {
+                throw new InvalidOperationException($"Final movement was not queued: {status}.");
+            }
+            return;
         }
+
+        throw new UnreachableException();
     }
 
     private static async Task ApplyPlantActionAsync(
@@ -104,14 +141,15 @@ internal static class DockerAcceptanceRunner
     private static async Task WaitReadyAsync(
         HttpClient client,
         string url,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int minimumAttempts = 0)
     {
         for (var attempt = 0; attempt < 200; attempt++)
         {
             try
             {
                 using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode)
+                if (response.IsSuccessStatusCode && attempt >= minimumAttempts)
                 {
                     return;
                 }
@@ -126,15 +164,29 @@ internal static class DockerAcceptanceRunner
         throw new TimeoutException($"Readiness did not become true: {url}");
     }
 
+    private static async Task WaitForRestartRecoveryAsync(
+        HttpClient client,
+        string centerReadinessUrl,
+        CancellationToken cancellationToken)
+    {
+        await WaitReadyAsync(
+            client,
+            centerReadinessUrl,
+            cancellationToken,
+            minimumAttempts: 2).ConfigureAwait(false);
+    }
+
     private static async Task WaitUntilAsync(
         Stopwatch stopwatch,
         int atMs,
+        TimeSpan scheduleDelay,
         CancellationToken cancellationToken)
     {
-        var remaining = TimeSpan.FromMilliseconds(atMs) - stopwatch.Elapsed;
+        var remaining = TimeSpan.FromMilliseconds(atMs) + scheduleDelay - stopwatch.Elapsed;
         if (remaining > TimeSpan.Zero)
         {
             await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
         }
     }
+
 }
