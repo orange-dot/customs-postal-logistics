@@ -118,6 +118,7 @@ def run_foundation_checks(
 
     commands = [
         ([sys.executable, "scripts/validate_docs.py"], ROOT),
+        ([sys.executable, "scripts/check_repository_safety.py"], ROOT),
         ([sys.executable, "scripts/check_public_safety.py"], ROOT),
         ([sys.executable, "scripts/check_contract_drift.py"], ROOT),
         (["dotnet", "build", "CustomsPostalLogistics.sln", "-m:1"], ROOT),
@@ -148,16 +149,6 @@ def run_foundation_checks(
     output = log.read_text(encoding="utf-8")
     if result.returncode == 0 or "rejects the synthetic profile" not in output:
         raise SliceFailure("Center Runtime production isolation did not fail closed")
-
-    lab_root = find_lab_root(ROOT)
-    sanitizer = lab_root / "plugins/public-sanitizer/scripts/scan_public_sanitizer.py"
-    run_command(
-        [sys.executable, str(sanitizer), "--repo", "workspace/product/customs-postal-logistics"],
-        lab_root,
-        environment,
-        gate_dir / "logs/lab-public-sanitizer.log",
-    )
-
 
 def run_virtual(
     gate_id: str,
@@ -454,13 +445,6 @@ def write_gate_summary(
         json.dumps(value, indent=2) + "\n",
         encoding="utf-8",
     )
-
-
-def find_lab_root(start: Path) -> Path:
-    for candidate in (start, *start.parents):
-        if (candidate / "plugins/public-sanitizer").is_dir():
-            return candidate
-    raise SliceFailure("lab root with public sanitizer not found")
 
 
 if __name__ == "__main__":

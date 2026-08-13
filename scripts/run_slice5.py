@@ -235,6 +235,7 @@ def run_foundation(go: str, environment: dict[str, str], gate_dir: Path) -> None
         (["dotnet", "tool", "restore"], ROOT),
         (["dotnet", "tool", "run", "slopwatch", "analyze", "--directory", ".", "--baseline", ".slopwatch/baseline.json", "--fail-on", "warning"], ROOT),
         ([sys.executable, "scripts/validate_docs.py"], ROOT),
+        ([sys.executable, "scripts/check_repository_safety.py"], ROOT),
         ([sys.executable, "scripts/check_public_safety.py"], ROOT),
         ([sys.executable, "scripts/check_contract_drift.py"], ROOT),
         (["dotnet", "restore", "CustomsPostalLogistics.sln", "--locked-mode"], ROOT),

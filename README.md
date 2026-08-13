@@ -1,5 +1,8 @@
 # Customs Postal Logistics
 
+[![CI](https://github.com/orange-dot/customs-postal-logistics/actions/workflows/ci.yml/badge.svg)](https://github.com/orange-dot/customs-postal-logistics/actions/workflows/ci.yml)
+[![Acceptance](https://github.com/orange-dot/customs-postal-logistics/actions/workflows/acceptance.yml/badge.svg)](https://github.com/orange-dot/customs-postal-logistics/actions/workflows/acceptance.yml)
+
 This public repository is a greenfield reconstruction of an automated
 postal-customs logistics system. It is informed by real operational systems,
 but it does not copy their source, deployment details, credentials, restricted
@@ -168,6 +171,20 @@ host Go executable is absent, it extracts the pinned Go 1.26.5 toolchain from
 the Podman image into a temporary directory for `test`, race, and vet checks.
 The reviewed passing execution is `slice1-gate-20260810T210633Z`; its ignored
 summary is under `artifacts/slice1-gate/`.
+
+## Continuous integration
+
+GitHub Actions runs two SHA-pinned workflows on pull requests and pushes to
+`main`. `CI` is the container-free quality lane: it checks the exact .NET and
+Go toolchains, locked restore, build, EF migration drift, architecture and
+domain checks, Go format/test/race/vet, Slopwatch, contract drift, repository
+safety, production isolation, and database fail-closed behaviour.
+
+`Acceptance` runs the canonical Slice 1 and Slice 5 commands on a hosted
+Ubuntu runner with rootless Podman Compose. It also runs nightly and uploads
+the generated manifests, projections, invariant verdicts, timelines, and logs
+as a retained evidence artifact. Both workflows support manual dispatch;
+manual Acceptance runs may select all gates, Slice 1, or Slice 5.
 
 ## Evidence boundary
 
