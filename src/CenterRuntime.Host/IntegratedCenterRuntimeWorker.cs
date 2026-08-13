@@ -7,6 +7,8 @@ using System.Threading.Channels;
 using CenterRuntime.Postgres;
 using CustomsPostalLogistics.LineHandling.Modbus;
 using CustomsPostalLogistics.LineHandling.Runtime;
+using CustomsPostalLogistics.PostalSorting.Contracts;
+using CustomsPostalLogistics.PostalSorting.Runtime;
 using CustomsPostalLogistics.Shared.Contracts;
 using CustomsPostalLogistics.Xray.Contracts;
 using CustomsPostalLogistics.Xray.MatrixTcp;
@@ -37,7 +39,10 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
     private readonly TransitionStore _transitionStore;
     private readonly ProcessHistoryStore _historyStore;
     private readonly InboxStore _inboxStore;
+    private readonly PostalAuthorizationStore _postalAuthorizationStore;
+    private readonly PostalSortCaseStore _postalSortCaseStore;
     private readonly IntegratedModbusClient _modbus;
+    private readonly IntegratedModbusV3Client _modbusV3;
     private readonly RegistrationClient _registration;
     private readonly CustomsClient _customs;
     private readonly MatrixTcpClient _matrixDecisions;
@@ -67,7 +72,10 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         TransitionStore transitionStore,
         ProcessHistoryStore historyStore,
         InboxStore inboxStore,
+        PostalAuthorizationStore postalAuthorizationStore,
+        PostalSortCaseStore postalSortCaseStore,
         IntegratedModbusClient modbus,
+        IntegratedModbusV3Client modbusV3,
         RegistrationClient registration,
         CustomsClient customs,
         MatrixTcpClient matrixDecisions,
@@ -79,7 +87,10 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         _transitionStore = transitionStore;
         _historyStore = historyStore;
         _inboxStore = inboxStore;
+        _postalAuthorizationStore = postalAuthorizationStore;
+        _postalSortCaseStore = postalSortCaseStore;
         _modbus = modbus;
+        _modbusV3 = modbusV3;
         _registration = registration;
         _customs = customs;
         _matrixDecisions = matrixDecisions;
@@ -93,6 +104,14 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
     public bool BusinessReady => _databaseReady && _leaseOwned && _modbusReady && _xrayReady &&
         _matrixDecisionReady && _matrixEvidenceReady && _registrationReady && _customsReady &&
         _state?.Mode == LineOperationalMode.Operational;
+
+    public LineAggregate? CurrentSnapshot => _state;
+
+    public string LineId => _profile.LineId;
+
+    public long OwnerEpoch => _lease?.Epoch ?? 0;
+
+    public CancellationToken LeaseLostToken => _lease?.LeaseLost ?? new CancellationToken(canceled: true);
 
     public IntegratedHealth Health => new(
         BusinessReady ? "ready" : "not-ready",
@@ -117,6 +136,53 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         }
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await _mailbox.Writer.WriteAsync(new TrackTransitRequested(request, completion), cancellationToken)
+            .ConfigureAwait(false);
+        return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<PostalAuthorizationResult> AuthorizePostalEffectAsync(
+        PostalAuthorizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_leaseOwned || request.ExpectedOwnerEpoch != OwnerEpoch)
+        {
+            return new PostalAuthorizationResult(
+                PostalAuthorizationDisposition.OwnershipLost,
+                CurrentSnapshot?.AggregateRevision ?? 0,
+                request.ExpectedCaseRevision,
+                null);
+        }
+        var completion = new TaskCompletionSource<PostalAuthorizationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _mailbox.Writer.WriteAsync(new PostalAuthorizationRequested(request, completion), cancellationToken)
+            .ConfigureAwait(false);
+        return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> SeedReleasedHandoffAsync(
+        ReleasedHandoffSeedRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_profile.PostalSortingEnabled || !_leaseOwned)
+        {
+            return false;
+        }
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _mailbox.Writer.WriteAsync(new ReleasedHandoffSeedRequested(request, completion), cancellationToken)
+            .ConfigureAwait(false);
+        return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<PostalLineAdmissionResult> AdmitPostalCaseAsync(
+        PostalLineAdmissionCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (!_profile.PostalSortingEnabled || !_leaseOwned)
+        {
+            return new PostalLineAdmissionResult(false, "line-owner-not-ready", null);
+        }
+        var completion = new TaskCompletionSource<PostalLineAdmissionResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        await _mailbox.Writer.WriteAsync(new PostalAdmissionRequested(request, completion), cancellationToken)
             .ConfigureAwait(false);
         return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -239,6 +305,24 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
                         IntegratedLineControl.RequireReconciliation(State, reason, _timeProvider.GetUtcNow()),
                         cancellationToken).ConfigureAwait(false);
                     break;
+                case PostalAuthorizationRequested(var request, var completion):
+                    var authorization = await _postalAuthorizationStore.AuthorizeAndClaimAsync(request, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (authorization.Disposition == PostalAuthorizationDisposition.AuthorizedAndClaimed)
+                    {
+                        _state = await _transitionStore.LoadAsync(_profile.LineId, cancellationToken).ConfigureAwait(false)
+                            ?? State with { Mode = LineOperationalMode.Reconciling };
+                    }
+                    completion.TrySetResult(authorization);
+                    break;
+                case ReleasedHandoffSeedRequested(var request, var completion):
+                    completion.TrySetResult(await ApplyReleasedHandoffSeedAsync(request, cancellationToken)
+                        .ConfigureAwait(false));
+                    break;
+                case PostalAdmissionRequested(var request, var completion):
+                    completion.TrySetResult(await ApplyPostalAdmissionAsync(request, cancellationToken)
+                        .ConfigureAwait(false));
+                    break;
                 case null:
                     throw new InvalidOperationException("Line mailbox received an invalid message.");
             }
@@ -249,7 +333,7 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var outcome = await _modbus.ReadCoherentSnapshotAsync(cancellationToken).ConfigureAwait(false);
+            var outcome = await ReadLineSnapshotAsync(cancellationToken).ConfigureAwait(false);
             _modbusReady = outcome is IntegratedSnapshotRead;
             await _mailbox.Writer.WriteAsync(new LineSnapshotReceived(outcome), cancellationToken).ConfigureAwait(false);
             await Task.Delay(TimeSpan.FromMilliseconds(100), _timeProvider, cancellationToken).ConfigureAwait(false);
@@ -390,14 +474,14 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
                 "Dp2Hold" => IntegratedCommandKind.Dp2Hold,
                 _ => throw new InvalidOperationException($"Unsupported Modbus effect {recoverable.CommandKind}."),
             };
-            var write = await _modbus.WriteCommandAsync(effect, kind, cancellationToken).ConfigureAwait(false);
+            var write = await WriteLineCommandAsync(effect, kind, cancellationToken).ConfigureAwait(false);
             switch (write)
             {
                 case IntegratedCommandWritten:
                     await _transitionStore.AdvanceEffectAsync(
                         effect.EffectId, effect.OwnerEpoch, PhysicalEffectStatus.Claimed,
                         PhysicalEffectStatus.Written, _timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                    var acknowledgement = await _modbus.ReadAcknowledgementAsync(cancellationToken).ConfigureAwait(false);
+                    var acknowledgement = await ReadLineAcknowledgementAsync(cancellationToken).ConfigureAwait(false);
                     if (acknowledgement.OwnerEpoch == effect.OwnerEpoch &&
                         acknowledgement.CommandSequence == effect.CommandSequence &&
                         acknowledgement.CommandSeen &&
@@ -661,6 +745,101 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         }
     }
 
+    private async Task<bool> ApplyReleasedHandoffSeedAsync(
+        ReleasedHandoffSeedRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (State.Mode != LineOperationalMode.Operational ||
+            State.Transits.ContainsKey(new TransitId(request.TransitId)))
+        {
+            return false;
+        }
+        TransitState transit;
+        try
+        {
+            transit = new TransitState(
+                new TransitId(request.TransitId),
+                new HandlingCaseId(request.HandlingCaseId),
+                new PostalItemIdentifier(request.PostalScheme, request.PostalValue),
+                TransitRoute.ImportContinuation,
+                "dp2",
+                XrayOwnershipPhase.MainLineReturned,
+                UpstreamDepartureConfirmed: true,
+                XrayHandoffRecorded: true,
+                XrayReturnReady: true,
+                CustomsDisposition.ReleaseReady,
+                CustomsEpisode: 1,
+                PhysicalOutcome.None);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        var at = _timeProvider.GetUtcNow();
+        if (!await ApplyTransitionAsync(IntegratedLineControl.TrackTransit(State, transit, at), cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return false;
+        }
+        if (!await ApplyTransitionAsync(
+                IntegratedLineControl.SetDp2Occupancy(State, [transit.TransitId], 1, true, at),
+                cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+        return await ApplyTransitionAsync(
+            IntegratedLineControl.ConfirmDp2PhysicalOutcome(State, Dp2SurfaceDecision.Release, at),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<PostalLineAdmissionResult> ApplyPostalAdmissionAsync(
+        PostalLineAdmissionCommand request,
+        CancellationToken cancellationToken)
+    {
+        State.Transits.TryGetValue(request.TransitId, out var transit);
+        var occupants = State.SurfaceOccupancy.TryGetValue("dp2", out var currentOccupants)
+            ? currentOccupants
+            : [];
+        var decision = PostalSortControl.Admit(
+            new PostalAdmissionFacts(
+                request.HandlingCaseId,
+                request.TransitId,
+                request.PostalIdentifier,
+                HandlingCaseExists: transit?.HandlingCaseId == request.HandlingCaseId &&
+                    transit.PostalItemIdentifier == request.PostalIdentifier,
+                ReleasedHandoffConfirmed: transit?.PhysicalOutcome == PhysicalOutcome.ReleasedHandoffConfirmed,
+                PostalSurfaceOccupancyCoherent: occupants.Count == 1 && occupants.Contains(request.TransitId),
+                PostalSurfaceOccupantCount: occupants.Count,
+                PostalSurfaceOccupant: occupants.Count == 1 ? occupants.Single() : null,
+                ActiveRestriction: false,
+                ControllerSlotReady: request.ControllerSlotReady,
+                SourceAggregateRevision: State.AggregateRevision),
+            request.PostalSortCaseId,
+            request.RouteIntentId,
+            _timeProvider.GetUtcNow());
+        if (!decision.Accepted || decision.Case is not { } sortCase)
+        {
+            return new PostalLineAdmissionResult(false, decision.Code, decision.Case);
+        }
+        var persisted = await _postalSortCaseStore.AdmitAsync(
+            _profile.LineId,
+            sortCase,
+            _timeProvider.GetUtcNow(),
+            cancellationToken).ConfigureAwait(false);
+        if (persisted.Disposition is PostalAdmissionDisposition.Admitted or PostalAdmissionDisposition.Idempotent)
+        {
+            var current = persisted.Disposition == PostalAdmissionDisposition.Idempotent
+                ? await _postalSortCaseStore.LoadAsync(sortCase.Id, cancellationToken).ConfigureAwait(false)
+                : sortCase;
+            return new PostalLineAdmissionResult(true, persisted.Disposition.ToString(), current);
+        }
+        return new PostalLineAdmissionResult(
+            false,
+            $"admission-{persisted.Disposition.ToString().ToLowerInvariant()}",
+            null);
+    }
+
     private async Task ApplyRegistrationAsync(
         RegistrationJob job,
         RegistrationLookupOutcome outcome,
@@ -699,20 +878,31 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         for (var index = 0; index < result.Candidates.Length && index < job.TransitIds.Length; index++)
         {
             var candidate = result.Candidates[index];
-            var transitId = job.TransitIds[index];
-            var transit = new TransitState(
-                transitId,
-                candidate.HandlingCaseId,
-                candidate.Aliases.FirstOrDefault(),
-                candidate.Decision,
-                "dp1",
-                XrayOwnershipPhase.MainLineOwned,
-                false,
-                false,
-                false,
-                CustomsDisposition.Unknown,
-                0,
-                PhysicalOutcome.None);
+            var matched = transits.Values.SingleOrDefault(existing =>
+                existing.PostalItemIdentifier is { } postalIdentifier &&
+                candidate.Aliases.Contains(postalIdentifier));
+            var transitId = matched?.TransitId ?? job.TransitIds[index];
+            var transit = matched is null
+                ? new TransitState(
+                    transitId,
+                    candidate.HandlingCaseId,
+                    candidate.Aliases.FirstOrDefault(),
+                    candidate.Decision,
+                    "dp1",
+                    XrayOwnershipPhase.MainLineOwned,
+                    false,
+                    false,
+                    false,
+                    CustomsDisposition.Unknown,
+                    0,
+                    PhysicalOutcome.None)
+                : matched with
+                {
+                    HandlingCaseId = candidate.HandlingCaseId,
+                    PostalItemIdentifier = candidate.Aliases.FirstOrDefault(),
+                    Route = candidate.Decision,
+                    Location = "dp1",
+                };
             transits = transits.SetItem(transitId, transit);
         }
         var transition = new IntegratedLineTransition(
@@ -947,7 +1137,7 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         PhysicalEffect effect,
         CancellationToken cancellationToken)
     {
-        var acknowledgement = await _modbus.ReadAcknowledgementAsync(cancellationToken).ConfigureAwait(false);
+        var acknowledgement = await ReadLineAcknowledgementAsync(cancellationToken).ConfigureAwait(false);
         if (acknowledgement.CommandSeen && acknowledgement.OwnerEpoch == effect.OwnerEpoch &&
             acknowledgement.CommandSequence == effect.CommandSequence &&
             acknowledgement.Status is IntegratedAcknowledgementStatus.Accepted or IntegratedAcknowledgementStatus.Completed)
@@ -1058,6 +1248,23 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
         entry.Status is PhysicalEffectStatus.DeviceAcknowledged or
             PhysicalEffectStatus.PhysicallyObserved or
             PhysicalEffectStatus.Confirmed);
+
+    private Task<ReadIntegratedSnapshotOutcome> ReadLineSnapshotAsync(CancellationToken cancellationToken) =>
+        _profile.PostalSortingEnabled
+            ? _modbusV3.ReadCoherentLineSnapshotAsync(cancellationToken)
+            : _modbus.ReadCoherentSnapshotAsync(cancellationToken);
+
+    private Task<IntegratedDispatchOutcome> WriteLineCommandAsync(
+        PhysicalEffect effect,
+        IntegratedCommandKind kind,
+        CancellationToken cancellationToken) => _profile.PostalSortingEnabled
+        ? _modbusV3.WriteLineCommandAsync(effect, kind, cancellationToken)
+        : _modbus.WriteCommandAsync(effect, kind, cancellationToken);
+
+    private Task<IntegratedCommandAcknowledgement> ReadLineAcknowledgementAsync(
+        CancellationToken cancellationToken) => _profile.PostalSortingEnabled
+        ? _modbusV3.ReadLineAcknowledgementAsync(cancellationToken)
+        : _modbus.ReadAcknowledgementAsync(cancellationToken);
 
     private async Task<bool> ApplyTransitionAsync(
         IntegratedLineTransition transition,
@@ -1175,7 +1382,10 @@ internal union IntegratedMailboxMessage(
     MatrixInputReceived,
     SerialOperationReceived,
     EffectLifecycleReceived,
-    ReconciliationRequested);
+    ReconciliationRequested,
+    PostalAuthorizationRequested,
+    ReleasedHandoffSeedRequested,
+    PostalAdmissionRequested);
 
 internal sealed record TrackTransitRequested(
     IntegratedTransitRequest Request,
@@ -1194,3 +1404,15 @@ internal sealed record SerialOperationReceived(RecoverableEffect Effect, XrayOpe
 internal sealed record EffectLifecycleReceived(Guid EffectId, PhysicalEffectStatus Status);
 
 internal sealed record ReconciliationRequested(string Reason);
+
+internal sealed record PostalAuthorizationRequested(
+    PostalAuthorizationRequest Request,
+    TaskCompletionSource<PostalAuthorizationResult> Completion);
+
+internal sealed record ReleasedHandoffSeedRequested(
+    ReleasedHandoffSeedRequest Request,
+    TaskCompletionSource<bool> Completion);
+
+internal sealed record PostalAdmissionRequested(
+    PostalLineAdmissionCommand Request,
+    TaskCompletionSource<PostalLineAdmissionResult> Completion);

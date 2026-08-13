@@ -20,7 +20,8 @@ if (args is ["healthcheck", "--url", var healthUrl])
     }
 }
 
-if (Environment.GetEnvironmentVariable("CPL_CENTER_PROFILE") == IntegratedCenterProfile.ProfileId)
+if (Environment.GetEnvironmentVariable("CPL_CENTER_PROFILE") is
+    IntegratedCenterProfile.ProfileId or IntegratedCenterProfile.PostalProfileId)
 {
     return await IntegratedHost.RunAsync(args);
 }

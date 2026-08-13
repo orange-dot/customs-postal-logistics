@@ -6,6 +6,9 @@
     <ProjectReference Include="../LineHandling.Contracts/LineHandling.Contracts.csproj" />
     <ProjectReference Include="../LineHandling.Runtime/LineHandling.Runtime.csproj" />
     <ProjectReference Include="../LineHandling.Modbus/LineHandling.Modbus.csproj" />
+    <ProjectReference Include="../PostalSorting.Contracts/PostalSorting.Contracts.csproj" />
+    <ProjectReference Include="../PostalSorting.Runtime/PostalSorting.Runtime.csproj" />
+    <ProjectReference Include="../PostalSorting.Tcp/PostalSorting.Tcp.csproj" />
     <ProjectReference Include="..\CenterRuntime.Postgres\CenterRuntime.Postgres.csproj" />
     <ProjectReference Include="..\Xray.Contracts\Xray.Contracts.csproj" />
     <ProjectReference Include="..\Xray.Runtime\Xray.Runtime.csproj" />

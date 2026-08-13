@@ -15,9 +15,18 @@ public sealed record IntegratedCenterProfile(
     Uri RegistrationBaseAddress,
     Uri CustomsBaseAddress,
     string CustomsReaderCredential,
-    TimeSpan OperationTimeout)
+    TimeSpan OperationTimeout,
+    string ProfileIdValue,
+    string PostalHost,
+    int PostalPort,
+    string CenterProfileId,
+    string PostalTopologyDigest,
+    string ModbusContractDigest)
 {
     public const string ProfileId = "synthetic-integrated-line-v2";
+    public const string PostalProfileId = "synthetic-integrated-postal-line-v3";
+
+    public bool PostalSortingEnabled => ProfileIdValue == PostalProfileId;
 
     public static IntegratedCenterProfile LoadFromEnvironment()
     {
@@ -35,6 +44,11 @@ public sealed record IntegratedCenterProfile(
             throw new InvalidOperationException("CENTER_RUNTIME_POSTGRES is required; no runtime fallback exists.");
         }
 
+        var selectedProfile = Read("CPL_CENTER_PROFILE", ProfileId);
+        if (selectedProfile is not (ProfileId or PostalProfileId))
+        {
+            throw new InvalidOperationException("Integrated Center Runtime requires a reviewed v2 or v3 profile.");
+        }
         var profile = new IntegratedCenterProfile(
             postgres,
             Read("CPL_LINE_ID", "synthetic-line-1"),
@@ -50,7 +64,13 @@ public sealed record IntegratedCenterProfile(
             ParseHttpUri("CPL_REGISTRATION_URL", "http://127.0.0.1:18083"),
             ParseHttpUri("CPL_CUSTOMS_URL", "http://127.0.0.1:18084"),
             ReadRequired("CPL_CUSTOMS_READER_CREDENTIAL"),
-            TimeSpan.FromMilliseconds(ParseInt("CPL_OPERATION_TIMEOUT_MS", 500, 50, 10_000)));
+            TimeSpan.FromMilliseconds(ParseInt("CPL_OPERATION_TIMEOUT_MS", 500, 50, 10_000)),
+            selectedProfile,
+            Read("CPL_POSTAL_HOST", "127.0.0.1"),
+            ParsePort("CPL_POSTAL_PORT", 19090),
+            Read("CPL_POSTAL_CENTER_PROFILE", "synthetic-center-v3"),
+            Read("CPL_POSTAL_TOPOLOGY_DIGEST", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+            Read("CPL_MODBUS_CONTRACT_DIGEST", "2e19198441f00429d2d09ad5f1af9cc3b62d8c713ec9699a99f9140efab40dfd"));
         profile.Validate();
         return profile;
     }
@@ -59,7 +79,9 @@ public sealed record IntegratedCenterProfile(
     {
         if (string.IsNullOrWhiteSpace(LineId) || string.IsNullOrWhiteSpace(OwnerInstanceId) ||
             string.IsNullOrWhiteSpace(ModbusHost) || string.IsNullOrWhiteSpace(XrayHost) ||
-            string.IsNullOrWhiteSpace(MatrixHost))
+            string.IsNullOrWhiteSpace(MatrixHost) || string.IsNullOrWhiteSpace(PostalHost) ||
+            string.IsNullOrWhiteSpace(CenterProfileId) || PostalTopologyDigest.Length != 64 ||
+            ModbusContractDigest.Length != 64)
         {
             throw new ArgumentException("Integrated profile identities and hosts are required.");
         }

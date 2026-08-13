@@ -1,0 +1,95 @@
+{
+  "profileId": "synthetic-integrated-postal-line-v3",
+  "version": "3",
+  "environment": "simulation",
+  "transport": "modbus-tcp",
+  "unitId": 1,
+  "extendsProfile": "synthetic-integrated-line-v2",
+  "topologyDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "topology": {
+    "plannedPorts": [7, 8],
+    "exceptionPort": 63
+  },
+  "owner": {
+    "oneSessionPerActiveOwner": true,
+    "epochBits": 64,
+    "commandSequenceBits": 64,
+    "rejectOlderEpoch": true
+  },
+  "commandBlock": {
+    "holdingRegisterStart": 100,
+    "registerCount": 20,
+    "fields": [
+      { "name": "owner_epoch", "offset": 0, "registers": 4 },
+      { "name": "command_sequence", "offset": 4, "registers": 4 },
+      { "name": "effect_id_hash", "offset": 8, "registers": 4 },
+      { "name": "payload_hash", "offset": 12, "registers": 4 },
+      { "name": "command_kind", "offset": 16, "registers": 1 },
+      { "name": "physical_port", "offset": 17, "registers": 1 },
+      { "name": "route_flags", "offset": 18, "registers": 1 },
+      { "name": "commit", "offset": 19, "registers": 1 }
+    ],
+    "commandKinds": [
+      "handoff_to_xray",
+      "dp2_release",
+      "dp2_inspection",
+      "dp2_hold",
+      "postal_planned_route",
+      "postal_exception_route"
+    ]
+  },
+  "acknowledgementBlock": {
+    "inputRegisterStart": 100,
+    "registerCount": 20,
+    "fields": [
+      { "name": "owner_epoch", "offset": 0, "registers": 4 },
+      { "name": "command_sequence", "offset": 4, "registers": 4 },
+      { "name": "effect_id_hash", "offset": 8, "registers": 4 },
+      { "name": "payload_hash", "offset": 12, "registers": 4 },
+      { "name": "accepted_port", "offset": 16, "registers": 1 },
+      { "name": "command_status", "offset": 17, "registers": 1 },
+      { "name": "command_seen", "offset": 18, "registers": 1 },
+      { "name": "route_flags", "offset": 19, "registers": 1 }
+    ],
+    "statuses": ["none", "accepted", "completed", "stale_epoch", "conflict", "rejected", "fault"]
+  },
+  "snapshotBlock": {
+    "inputRegisterStart": 200,
+    "registerCount": 45,
+    "v2PrefixRegisters": 34,
+    "stableSequenceEven": true,
+    "matchingHeadersRequired": true,
+    "fields": [
+      "v2_dp1_xray_dp2_prefix",
+      "plant_device_epoch",
+      "postal_snapshot_sequence",
+      "postal_occupancy_count",
+      "observed_port",
+      "planned_route_confirmation",
+      "exception_route_confirmation",
+      "wrong_route",
+      "full_chute",
+      "occupancy_mismatch",
+      "plant_fault"
+    ]
+  },
+  "physicalTruth": {
+    "plantSuppliesTransitIds": false,
+    "completeCorrelationTupleRequired": true,
+    "confirmations": [
+      "planned_route_confirmed",
+      "exception_route_confirmed"
+    ]
+  },
+  "claims": [
+    "all synthetic integrated line v2 semantics remain present",
+    "typed postal planned and exception port commands",
+    "postal occupancy and physical route readback",
+    "owner and plant device epoch fencing"
+  ],
+  "excludedClaims": [
+    "production register compatibility",
+    "hardware safety",
+    "production timing"
+  ]
+}

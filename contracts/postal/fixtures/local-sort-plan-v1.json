@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "centerProfileId": "synthetic-center-v3",
+  "topologyDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "planId": "local-primary",
+  "planVersion": "2026.08",
+  "effectiveFrom": "2026-08-01T00:00:00.0000000Z",
+  "expiresAt": "2026-09-01T00:00:00.0000000Z",
+  "entries": [
+    {
+      "routingCode": "RS-BG",
+      "logicalDestination": "belgrade",
+      "physicalPort": 7
+    },
+    {
+      "routingCode": "RS-NS",
+      "logicalDestination": "novi-sad",
+      "physicalPort": 8
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "createdAt": "2026-08-12T12:03:28.8147086+00:00",
+  "updatedAt": "2026-08-12T12:03:28.825812+00:00",
+  "description": "Initial baseline created by 'slopwatch init' on 2026-08-12 12:03:28 UTC",
+  "entries": [
+    {
+      "hash": "1b9859bead8f93af",
+      "ruleId": "SW003",
+      "filePath": "tests/Slice1Acceptance/DockerAcceptanceRunner.cs",
+      "lineNumber": 119,
+      "codeSnippet": "catch (HttpRequestException)\n            {\n            }",
+      "message": "Empty catch block swallows exceptions without handling",
+      "baselinedAt": "2026-08-12T12:03:28.8254721+00:00"
+    },
+    {
+      "hash": "d171770621d11765",
+      "ruleId": "SW004",
+      "filePath": "tests/Slice1Acceptance/DockerAcceptanceRunner.cs",
+      "lineNumber": 123,
+      "codeSnippet": "Task.Delay(50, cancellationToken).ConfigureAwait(false)",
+      "message": "Test uses Task.Delay(false) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8257331+00:00"
+    },
+    {
+      "hash": "e98aca5f299fb541",
+      "ruleId": "SW004",
+      "filePath": "tests/Slice1Acceptance/DockerAcceptanceRunner.cs",
+      "lineNumber": 123,
+      "codeSnippet": "Task.Delay(50, cancellationToken)",
+      "message": "Test uses Task.Delay(50) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8257474+00:00"
+    },
+    {
+      "hash": "ec3db9908afa7856",
+      "ruleId": "SW004",
+      "filePath": "tests/Slice1Acceptance/DockerAcceptanceRunner.cs",
+      "lineNumber": 137,
+      "codeSnippet": "Task.Delay(remaining, cancellationToken).ConfigureAwait(false)",
+      "message": "Test uses Task.Delay(false) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8257545+00:00"
+    },
+    {
+      "hash": "29647c1b9a35bb95",
+      "ruleId": "SW004",
+      "filePath": "tests/Slice1Acceptance/DockerAcceptanceRunner.cs",
+      "lineNumber": 137,
+      "codeSnippet": "Task.Delay(remaining, cancellationToken)",
+      "message": "Test uses Task.Delay(remaining) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8257655+00:00"
+    },
+    {
+      "hash": "77db3c187cbc3af3",
+      "ruleId": "SW003",
+      "filePath": "tests/LineHandlingChecks/StateMachineChecks.cs",
+      "lineNumber": 449,
+      "codeSnippet": "catch (OperationCanceledException) when (cancellation.IsCancellationRequested)\n        {\n        }",
+      "message": "Empty catch block swallows exceptions without handling",
+      "baselinedAt": "2026-08-12T12:03:28.8257769+00:00"
+    },
+    {
+      "hash": "df593b05b500c469",
+      "ruleId": "SW003",
+      "filePath": "tests/LineHandlingChecks/ModbusAdapterChecks.cs",
+      "lineNumber": 92,
+      "codeSnippet": "catch (OperationCanceledException) when (cancellation.IsCancellationRequested)\n        {\n        }",
+      "message": "Empty catch block swallows exceptions without handling",
+      "baselinedAt": "2026-08-12T12:03:28.8257863+00:00"
+    },
+    {
+      "hash": "29b7eea88c1dd244",
+      "ruleId": "SW003",
+      "filePath": "tests/LineHandlingChecks/ModbusAdapterChecks.cs",
+      "lineNumber": 137,
+      "codeSnippet": "catch (OperationCanceledException) when (_stopping.IsCancellationRequested)\n        {\n        }",
+      "message": "Empty catch block swallows exceptions without handling",
+      "baselinedAt": "2026-08-12T12:03:28.8257928+00:00"
+    },
+    {
+      "hash": "49b96445b5be38a9",
+      "ruleId": "SW003",
+      "filePath": "tests/LineHandlingChecks/ModbusAdapterChecks.cs",
+      "lineNumber": 140,
+      "codeSnippet": "catch (SocketException) when (_stopping.IsCancellationRequested)\n        {\n        }",
+      "message": "Empty catch block swallows exceptions without handling",
+      "baselinedAt": "2026-08-12T12:03:28.8258005+00:00"
+    },
+    {
+      "hash": "970a46edbdfdf2c9",
+      "ruleId": "SW004",
+      "filePath": "tests/LineHandlingChecks/ModbusAdapterChecks.cs",
+      "lineNumber": 175,
+      "codeSnippet": "Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false)",
+      "message": "Test uses Task.Delay(false) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8258063+00:00"
+    },
+    {
+      "hash": "f0266a5fd6d07b60",
+      "ruleId": "SW004",
+      "filePath": "tests/LineHandlingChecks/ModbusAdapterChecks.cs",
+      "lineNumber": 175,
+      "codeSnippet": "Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken)",
+      "message": "Test uses Task.Delay(Timeout.InfiniteTimeSpan) which may indicate a timing-dependent test",
+      "baselinedAt": "2026-08-12T12:03:28.8258119+00:00"
+    }
+  ]
+}

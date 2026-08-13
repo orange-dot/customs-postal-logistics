@@ -1,6 +1,6 @@
 # Simulation And Emulation Baseline
 
-Status: Accepted design baseline (2026-08-10)
+Status: Accepted design baseline (2026-08-12)
 
 This document defines the simulation surface established and refined by
 [ADR 0033](adrs/0033-make-simulation-and-emulation-first-class-capabilities.md),
@@ -13,15 +13,19 @@ This document defines the simulation surface established and refined by
 and
 [ADR 0040](adrs/0040-build-delivery-slices-simulator-first.md),
 [ADR 0041](adrs/0041-use-go-for-non-production-simulators.md),
-[ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md), and
-[ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md).
+[ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md),
+[ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md),
+[ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md), and
+[ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md).
 ADR 0038's partial supersession of ADRs 0034, 0035, and 0037 is recorded in the
 [ADR index](adrs/index.md). This is an implementation contract. The bounded
 Slice 1 conveyor plant, independent probe, Center Runtime integration, Podman
 protocol lane, and evidence validator now exist. The bounded x-ray serial and
 Matrix peers and product adapters also exist through their product-ready
 milestone. Slice 4 owns the integrated x-ray/customs Gate A and retains the
-standalone x-ray run as a prerequisite. The remaining emulator catalogue,
+standalone x-ray run as a prerequisite. Slice 5 implements the bounded Postal
+Equipment v1 and integrated Modbus v3 path through physically confirmed local
+sorting. The remaining emulator catalogue,
 Kubernetes profile, and web console do not yet exist.
 
 ## Purpose
@@ -150,8 +154,9 @@ Modbus TCP conformance tests.
 ## Transport fidelity
 
 The Docker and Kubernetes protocol lanes use a synthetic Modbus TCP map for
-the conveyor, an application byte stream over plain TCP for the Matrix peer,
-and virtual serial endpoints for x-ray RS-232 or RS-485 profiles. X-ray
+the conveyor, length-framed application byte streams over plain TCP for the
+Matrix and Postal Equipment peers, and virtual serial endpoints for x-ray
+RS-232 or RS-485 profiles. X-ray
 emulation is byte/frame accurate for the selected public synthetic profile,
 including timing and stream faults, but stops at the equipment interface.
 
@@ -273,3 +278,24 @@ canonical `python3 scripts/run_slice.py --slice 4` evidence path. Its three
 physical terminal claims are limited to the import flow. No run claims
 radiation, image formation, real equipment compatibility, Postal Sorting,
 EDI, Independent Control, or hardware safety.
+
+Slice 4 Gate A now accepts only repaired execution-backed evidence. Its
+virtual lane executes the pure core through a transactional test port, its
+Compose lane reads durable PostgreSQL truth, and its passing manifest must
+match the current source-tree digest.
+
+Slice 5 adds the standalone Postal Equipment v1 and integrated Modbus v3 gate,
+the real Postal Sorting bounded context and adapters, local sort-plan
+migration, and a PostgreSQL-backed Compose lane. Its canonical path is:
+
+```bash
+python3 scripts/run_slice.py --slice 5
+```
+
+The gate first produces a fresh passing Slice 4 prerequisite for the same
+source tree, then a fresh passing Postal Gate S, eleven virtual postal
+scenarios and ten crash cuts, and finally `SIM-001` with the real Center
+Runtime and every protocol peer. Postal recognition, controller acceptance,
+plant confirmation, and confirmed controller clear remain separate facts.
+The evidence does not implement or claim `SQ-005` bulk exchange, EDI,
+Independent Control, retrieval execution, dispatch, or inter-centre custody.

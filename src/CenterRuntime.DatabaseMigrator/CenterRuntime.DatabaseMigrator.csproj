@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CenterRuntime.Postgres\CenterRuntime.Postgres.csproj" />
+    <ProjectReference Include="..\PostalSorting.Contracts\PostalSorting.Contracts.csproj" />
+    <ProjectReference Include="..\PostalSorting.Runtime\PostalSorting.Runtime.csproj" />
   </ItemGroup>
 
   <ItemGroup>

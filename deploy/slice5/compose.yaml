@@ -1,0 +1,263 @@
+services:
+  postgres:
+    image: postgres:18.4-alpine3.24@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    environment:
+      POSTGRES_DB: center_runtime
+      POSTGRES_USER: center_runtime
+      POSTGRES_PASSWORD: simulation-only
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes: [postgres-data:/var/lib/postgresql]
+    networks: [slice5]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U center_runtime -d center_runtime"]
+      interval: 500ms
+      timeout: 2s
+      retries: 60
+    stop_grace_period: 10s
+
+  postgres-check-db:
+    image: postgres:18.4-alpine3.24@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    environment:
+      POSTGRES_DB: center_runtime_checks
+      POSTGRES_USER: center_runtime
+      POSTGRES_PASSWORD: simulation-only
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes: [postgres-check-data:/var/lib/postgresql]
+    networks: [slice5]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U center_runtime -d center_runtime_checks"]
+      interval: 500ms
+      timeout: 2s
+      retries: 60
+    stop_grace_period: 10s
+
+  migrator:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/migrator/CenterRuntime.DatabaseMigrator"]
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  postgres-check-migrator:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/migrator/CenterRuntime.DatabaseMigrator"]
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres-check-db;Port=5432;Database=center_runtime_checks;Username=center_runtime;Password=simulation-only
+    depends_on:
+      postgres-check-db: {condition: service_healthy}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  plan-import:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/migrator/CenterRuntime.DatabaseMigrator"]
+    command:
+      - sort-plan
+      - import
+      - --file
+      - /contracts/local-sort-plan-v1.json
+      - --center-profile
+      - synthetic-center-v3
+      - --topology-digest
+      - bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      - --exception-port
+      - "63"
+      - --planned-ports
+      - 7,8
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    volumes:
+      - ../../contracts/postal/fixtures:/contracts:ro,z
+    depends_on:
+      migrator: {condition: service_completed_successfully}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  plant:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    command:
+      - --integrated-v3
+      - --profile
+      - /contracts/synthetic-integrated-postal-line-v3.json
+      - --run-id
+      - ${SIM_RUN_ID:?SIM_RUN_ID is required}
+      - --modbus-address
+      - 0.0.0.0:1503
+      - --control-address
+      - 0.0.0.0:18080
+    volumes:
+      - ../../contracts/simulation:/contracts:ro,z
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  postal:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/postald"]
+    command:
+      - --profile
+      - /contracts/synthetic-postal-equipment-v1.json
+      - --address
+      - 0.0.0.0:19090
+      - --control-address
+      - 0.0.0.0:19091
+    volumes:
+      - ../../contracts/simulation:/contracts:ro,z
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  xray:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/xrayd"]
+    command: ["--version", "2", "--listen-address", "0.0.0.0:17001", "--control-address", "0.0.0.0:17002"]
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  matrix:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/matrixd"]
+    command: ["--address", "0.0.0.0:19092", "--message-prefix", "${SIM_RUN_ID:?SIM_RUN_ID is required}"]
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  registration:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/registrationd"]
+    command: ["--listen-address", "0.0.0.0:18083", "--mode", "clear"]
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  customs:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/customsd"]
+    command:
+      - --listen-address
+      - 0.0.0.0:18084
+      - --reader-credential
+      - reader-synthetic-proof
+      - --remote-credential
+      - remote-synthetic-proof
+      - --manual-credential
+      - manual-synthetic-proof
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  center-runtime:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    environment:
+      CPL_ENVIRONMENT: simulation
+      CPL_CENTER_PROFILE: synthetic-integrated-postal-line-v3
+      CPL_XRAY_PROTOCOL_VERSION: "2"
+      CPL_LINE_ID: synthetic-postal-line-1
+      CPL_OWNER_INSTANCE_ID: center-compose-postal-owner
+      CPL_LISTEN_URL: http://0.0.0.0:18081
+      CPL_MODBUS_HOST: plant
+      CPL_MODBUS_PORT: "1503"
+      CPL_XRAY_HOST: xray
+      CPL_XRAY_PORT: "17001"
+      CPL_MATRIX_HOST: matrix
+      CPL_MATRIX_PORT: "19092"
+      CPL_REGISTRATION_URL: http://registration:18083
+      CPL_CUSTOMS_URL: http://customs:18084
+      CPL_CUSTOMS_READER_CREDENTIAL: reader-synthetic-proof
+      CPL_POSTAL_HOST: postal
+      CPL_POSTAL_PORT: "19090"
+      CPL_POSTAL_CENTER_PROFILE: synthetic-center-v3
+      CPL_POSTAL_TOPOLOGY_DIGEST: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      CPL_MODBUS_CONTRACT_DIGEST: 2e19198441f00429d2d09ad5f1af9cc3b62d8c713ec9699a99f9140efab40dfd
+      CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    depends_on:
+      plan-import: {condition: service_completed_successfully}
+      plant: {condition: service_started}
+      postal: {condition: service_started}
+      xray: {condition: service_started}
+      matrix: {condition: service_started}
+      registration: {condition: service_started}
+      customs: {condition: service_started}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  scenario-coordinator:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/slice5-coordinator"]
+    command:
+      - --center
+      - http://center-runtime:18081
+      - --plant
+      - http://plant:18080
+      - --postal
+      - http://postal:19091
+      - --timeout
+      - 60s
+      - --output
+      - /observations/${SIM_RUN_ID:?SIM_RUN_ID is required}-coordinator.json
+    volumes:
+      - ${SLICE5_OBSERVATIONS_DIR:?SLICE5_OBSERVATIONS_DIR is required}:/observations:z
+    depends_on:
+      center-runtime: {condition: service_started}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  slice5-projection-reader:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/postgres-check/PostgresIntegrationChecks"]
+    command:
+      - slice5-evidence
+      - 50000000-0000-0000-0000-000000000001
+      - /observations/${SIM_RUN_ID:?SIM_RUN_ID is required}.json
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    volumes:
+      - ${SLICE5_OBSERVATIONS_DIR:?SLICE5_OBSERVATIONS_DIR is required}:/observations:z
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  postgres-check:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/postgres-check/PostgresIntegrationChecks"]
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres-check-db;Port=5432;Database=center_runtime_checks;Username=center_runtime;Password=simulation-only
+    volumes:
+      - ../../contracts/postal/fixtures:/app/contracts/postal/fixtures:ro,z
+    depends_on:
+      postgres-check-migrator: {condition: service_completed_successfully}
+    networks: [slice5]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  slice5:
+    internal: true
+
+volumes:
+  postgres-data:
+  postgres-check-data:

@@ -1,6 +1,6 @@
 # Simulator Capability Queue
 
-Status: Planned capability queue (2026-08-10)
+Status: Partially realised capability queue (2026-08-12)
 
 This queue preserves public-safe behavioural requirements derived from private
 production specifications, captures, and legacy implementations. It does not
@@ -15,10 +15,18 @@ gate. The
 [Implementation Slice 1 backlog](implementation-slice-1.md) builds only the
 Conveyor Plant Simulator; the capabilities below remain outside that slice.
 
-`SQ-001` and `SQ-002` are now implemented through standalone simulator-ready
-Gate S and product-ready Gate R in the
-[Implementation Slice 2 x-ray backlog](implementation-slice-2-xray.md).
-Their integrated Gate A remains open. `SQ-003` through `SQ-005` remain queued.
+`SQ-001` and `SQ-002` are implemented through their standalone simulator and
+product gates and their integration is exercised by Slice 4. Slice 4 Gate A
+is closed only by its repaired execution-backed evidence: scenario
+expectations are post-execution oracles, Compose truth is read from
+PostgreSQL, and `partial` or legacy declarative bundles are rejected.
+
+Only the registration batch/read subset of `SQ-004` is implemented by Slice
+4; the broader decision-peer fault and lifecycle matrix remains queued.
+Postal Equipment v1 is the Slice 5 real-time boundary for recognition and
+prepare/clear operations. It is deliberately distinct from the bulk-exchange
+surface below. The whole `SQ-005` capability remains queued. `SQ-003` also
+remains queued.
 
 ## Capability map
 

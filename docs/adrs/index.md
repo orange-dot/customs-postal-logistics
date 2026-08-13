@@ -1,7 +1,7 @@
 # Architecture Decision Records
 
 All inherited Slice 1 decisions and the successor multi-centre, simulation,
-and integrated-line expansions are closed. ADR 0001 through ADR 0043 are
+integrated-line, and postal-sorting expansions are closed. ADR 0001 through ADR 0045 are
 `Accepted`. Accepted means
 a decision is binding for implementation; it does not mean implementation is
 complete.
@@ -51,6 +51,8 @@ complete.
 41. [ADR 0041](0041-use-go-for-non-production-simulators.md) — Use Go for non-production simulators.
 42. [ADR 0042](0042-coordinate-main-line-and-xray-ownership.md) — Coordinate main line and x-ray ownership.
 43. [ADR 0043](0043-use-postgresql-transactional-runtime-state.md) — Use PostgreSQL transactional runtime state.
+44. [ADR 0044](0044-correlate-postal-controller-and-plant-handoff.md) — Correlate postal controller and plant handoff.
+45. [ADR 0045](0045-deploy-local-sort-plans-through-the-migrator.md) — Deploy local sort plans through the migrator.
 
 ## Partial supersession
 

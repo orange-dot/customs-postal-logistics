@@ -10,6 +10,25 @@ if (string.IsNullOrWhiteSpace(connectionString))
     return 2;
 }
 
+if (args is ["slice4-evidence", var scenarioPath, var outputPath, var evidenceLineId])
+{
+    return await Slice4ComposeEvidenceWriter.WriteAsync(
+        connectionString,
+        evidenceLineId,
+        scenarioPath,
+        outputPath,
+        CancellationToken.None);
+}
+
+if (args is ["slice5-evidence", var caseIdText, var slice5OutputPath] && Guid.TryParse(caseIdText, out var evidenceCaseId))
+{
+    return await Slice5ComposeEvidenceWriter.WriteAsync(
+        connectionString,
+        evidenceCaseId,
+        slice5OutputPath,
+        CancellationToken.None);
+}
+
 var options = new DbContextOptionsBuilder<CenterRuntimeDbContext>()
     .UseNpgsql(connectionString)
     .Options;
@@ -79,6 +98,8 @@ var claimed = await transitionStore.ClaimNextAsync(
     CancellationToken.None);
 Check(claimed is { EffectId: var claimedId, Status: PhysicalEffectStatus.Claimed } && claimedId == effectId,
     "active lease claims one pending effect");
+Check(claimed is { RequiresReconciliation: false },
+    "a newly claimed effect is dispatchable; only a claimed effect found during recovery reconciles");
 Check(await transitionStore.AdvanceEffectAsync(
         effectId,
         firstLease.Epoch,
@@ -125,7 +146,9 @@ var recovery = await transitionStore.LoadRecoverySetAsync(lineId, secondLease.Ep
 Check(recovery.Any(item => item.EffectId == effectId && item.RequiresReconciliation),
     "claimed/written effects from an older epoch require reconciliation");
 
-Console.WriteLine("PostgreSQL transition, inbox, lease, fencing, and recovery checks passed.");
+await PostalPostgresChecks.RunAsync(connectionString, options, CancellationToken.None);
+
+Console.WriteLine("PostgreSQL transition, inbox, lease, fencing, recovery, plan, postal mailbox, and upgrade checks passed.");
 return 0;
 
 static void Check(bool condition, string message)

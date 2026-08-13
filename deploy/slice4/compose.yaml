@@ -129,6 +129,47 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+  scenario-coordinator:
+    image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
+    entrypoint: ["/slice4-coordinator"]
+    command:
+      - --center
+      - http://center-runtime:18081
+      - --plant
+      - http://plant:18080
+      - --customs
+      - http://customs:18084
+      - --timeout
+      - 45s
+    depends_on:
+      center-runtime:
+        condition: service_started
+    networks: [slice4]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  slice4-projection-reader:
+    image: ${CENTER_IMAGE:?CENTER_IMAGE is required}
+    entrypoint: ["/app/postgres-check/PostgresIntegrationChecks"]
+    command:
+      - slice4-evidence
+      - /scenarios/SIM-016-normal-release.json
+      - /observations/${SIM_RUN_ID:?SIM_RUN_ID is required}.json
+      - synthetic-line-1
+    environment:
+      CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    volumes:
+      - ../../scenarios/slice4:/scenarios:ro,z
+      - ${SLICE4_OBSERVATIONS_DIR:?SLICE4_OBSERVATIONS_DIR is required}:/observations:z
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [slice4]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
   line-probe:
     image: ${SIMULATOR_IMAGE:?SIMULATOR_IMAGE is required}
     entrypoint: ["/line-v2-probe"]
@@ -162,6 +203,8 @@ services:
     entrypoint: ["/app/postgres-check/PostgresIntegrationChecks"]
     environment:
       CENTER_RUNTIME_POSTGRES: Host=postgres;Port=5432;Database=center_runtime;Username=center_runtime;Password=simulation-only
+    volumes:
+      - ../../contracts/postal/fixtures:/app/contracts/postal/fixtures:ro,z
     networks: [slice4]
     read_only: true
 

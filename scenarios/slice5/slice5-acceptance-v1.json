@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "profileId": "synthetic-integrated-postal-line-v3",
+  "crashPoints": [
+    "after-postal-transition-before-tcp-dispatch",
+    "after-tcp-write-before-status-persistence",
+    "after-prepare-before-modbus-effect-commit",
+    "after-effect-commit-before-atomic-claim",
+    "after-atomic-claim-before-modbus-write",
+    "after-modbus-write-before-ack-persistence",
+    "after-ack-before-plant-readback",
+    "after-physical-confirmation-before-clear",
+    "restart-during-prepared-or-clear",
+    "lease-loss-during-active-operations"
+  ],
+  "scenarios": [
+    {
+      "scenarioId": "SIM-001",
+      "variantId": "planned-route",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": {
+        "recognitionOutcome": "Recognized",
+        "exceptionReason": "None",
+        "physicalOutcome": "PlannedRouteConfirmed",
+        "routeProgress": "ControllerCleared",
+        "expectedPort": 7,
+        "observedPort": 7,
+        "retrievalRequired": false,
+        "controllerSlotReady": true
+      }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "no-read",
+      "recognitionOutcome": "NoRead",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "NoRead", "exceptionReason": "NoRead", "physicalOutcome": "ExceptionRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 63, "observedPort": 63, "retrievalRequired": false, "controllerSlotReady": true }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "ambiguity",
+      "recognitionOutcome": "Ambiguous",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "Ambiguous", "exceptionReason": "Ambiguous", "physicalOutcome": "ExceptionRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 63, "observedPort": 63, "retrievalRequired": false, "controllerSlotReady": true }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "timeout",
+      "recognitionOutcome": "TimedOut",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "TimedOut", "exceptionReason": "TimedOut", "physicalOutcome": "ExceptionRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 63, "observedPort": 63, "retrievalRequired": false, "controllerSlotReady": true }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "identity-mismatch",
+      "recognitionOutcome": "IdentityMismatch",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "IdentityMismatch", "exceptionReason": "IdentityMismatch", "physicalOutcome": "ExceptionRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 63, "observedPort": 63, "retrievalRequired": false, "controllerSlotReady": true }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "controller-rejection",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "controller-rejection",
+      "plantFailure": "none",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "ControllerRejection", "physicalOutcome": "ExceptionRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 63, "observedPort": 63, "retrievalRequired": false, "controllerSlotReady": true }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "full-chute",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "full-chute",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "FullChute", "physicalOutcome": "ReconciliationRequired", "routeProgress": "AwaitingReadback", "expectedPort": 7, "observedPort": 7, "retrievalRequired": false, "controllerSlotReady": false }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "wrong-route",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "wrong-route",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "WrongRoute", "physicalOutcome": "ReconciliationRequired", "routeProgress": "AwaitingReadback", "expectedPort": 7, "observedPort": 7, "retrievalRequired": false, "controllerSlotReady": false }
+    },
+    {
+      "scenarioId": "SIM-009",
+      "variantId": "accepted-unconfirmed",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "accepted-unconfirmed",
+      "restrictionOrder": "none",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "PlantFault", "physicalOutcome": "ReconciliationRequired", "routeProgress": "AwaitingReadback", "expectedPort": 7, "observedPort": 7, "retrievalRequired": false, "controllerSlotReady": false }
+    },
+    {
+      "scenarioId": "SIM-011",
+      "variantId": "restriction-before-claim",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "before-claim",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "ControllerRejection", "physicalOutcome": "None", "routeProgress": "ControllerClearPending", "expectedPort": 7, "observedPort": null, "retrievalRequired": false, "controllerSlotReady": false }
+    },
+    {
+      "scenarioId": "SIM-011",
+      "variantId": "restriction-after-claim",
+      "recognitionOutcome": "Recognized",
+      "controllerFailure": "none",
+      "plantFailure": "none",
+      "restrictionOrder": "after-claim",
+      "expectedProjection": { "recognitionOutcome": "Recognized", "exceptionReason": "ControllerRejection", "physicalOutcome": "PlannedRouteConfirmed", "routeProgress": "ControllerCleared", "expectedPort": 7, "observedPort": 7, "retrievalRequired": true, "controllerSlotReady": true }
+    }
+  ]
+}

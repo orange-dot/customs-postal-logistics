@@ -45,8 +45,15 @@ def main() -> int:
         if args.skip_docker:
             slice4_args.append("--skip-compose")
         return run_slice4(slice4_args)
+    if args.slice == 5:
+        from run_slice5 import main as run_slice5
+
+        slice5_args = ["--go", args.go] if args.go else []
+        if args.skip_docker:
+            slice5_args.append("--skip-compose")
+        return run_slice5(slice5_args)
     if args.slice != 1:
-        parser.error("only --slice 1 and --slice 4 are implemented")
+        parser.error("only --slice 1, --slice 4, and --slice 5 are implemented")
 
     gate_id = "slice1-gate-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     gate_dir = ROOT / "artifacts" / "slice1-gate" / gate_id

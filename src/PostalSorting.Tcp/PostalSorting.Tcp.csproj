@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../PostalSorting.Contracts/PostalSorting.Contracts.csproj" />
+    <ProjectReference Include="../PostalSorting.Runtime/PostalSorting.Runtime.csproj" />
+  </ItemGroup>
+</Project>

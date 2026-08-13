@@ -49,7 +49,7 @@ Sorting nor the Network Core can manufacture customs authority.
 ## Architecture status
 
 The inherited Slice 1 proposals, their review, and the multi-centre expansion
-decisions are closed as one coherent baseline. ADR 0001 through ADR 0043 are
+decisions are closed as one coherent baseline. ADR 0001 through ADR 0045 are
 accepted; no architecture proposal remains implicitly open:
 
 - [Architecture overview](docs/architecture.md)
@@ -57,6 +57,7 @@ accepted; no architecture proposal remains implicitly open:
 - [Implementation Slice 1 backlog](docs/backlog/implementation-slice-1.md)
 - [Implementation Slice 2 x-ray backlog](docs/backlog/implementation-slice-2-xray.md)
 - [Implementation Slice 4 integrated import line](docs/backlog/implementation-slice-4-integrated-import-line.md)
+- [Implementation Slice 5 physically confirmed postal sorting](docs/backlog/implementation-slice-5-postal-sorting.md)
 - [Simulator capability queue](docs/backlog/simulator-capability-queue.md)
 - [ADR closure and review resolution](docs/adr-closure.md)
 - [ADR index](docs/adrs/index.md)
@@ -97,6 +98,27 @@ The Slice 4 evidence claim is limited to the DP1 → x-ray → Customs → DP2
 import flow and the separately observed release, inspection, and hold physical
 terminals. It does not claim Postal Sorting, EDI, Independent Control,
 production compatibility, x-ray mechanics, or hardware safety.
+
+Slice 4 Gate A now closes only with repaired execution-backed evidence: its
+virtual lane executes the pure core, its Compose lane reads PostgreSQL state
+and history, and the prerequisite manifest must be `pass` for the exact source
+tree.
+
+Slice 5 extends the same owner-fenced line from released handoff through postal
+recognition, a pinned locally deployed sort plan, Postal Equipment v1
+prepare/clear, an atomically claimed integrated Modbus v3 effect, and
+plant-confirmed planned or exception routing. Its canonical acceptance path is:
+
+```bash
+python3 scripts/run_slice.py --slice 5
+```
+
+That gate records fresh Slice 4 and standalone Postal Gate S prerequisites,
+runs the eleven-scenario virtual matrix and ten crash cuts, then compares its
+normal projection with durable PostgreSQL truth from a real Compose lane. It
+does not implement `SQ-005` bulk exchange, EDI, Independent Control, retrieval
+execution, dispatch, inter-centre custody, production compatibility, or
+hardware safety.
 
 Validate the closed baseline with:
 

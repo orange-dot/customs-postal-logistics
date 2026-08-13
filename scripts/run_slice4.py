@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -16,6 +15,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from slice4_evidence import Slice4EvidenceError, validate_bundle, write_bundle
+from source_provenance import (
+    digest_paths,
+    file_digest,
+    git_commit,
+    is_dirty,
+    source_tree_digest,
+    value_digest,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,27 +64,52 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     prerequisite_run_id = args.prerequisite_run_id
+    prerequisite_manifest_digest: str | None = None
     runs: list[Path] = []
+    build: dict[str, object] = {}
     temporary_toolchain: tempfile.TemporaryDirectory[str] | None = None
     try:
         go, temporary_toolchain = resolve_go(args.go)
         environment["SIMULATOR_GO"] = go
         run_foundation(go, environment, gate_dir)
         if not args.skip_prerequisite:
-            prerequisite_run_id = run_prerequisite(go, environment, gate_dir)
+            prerequisite_run_id, prerequisite_manifest_digest = run_prerequisite(
+                go, environment, gate_dir
+            )
         assert prerequisite_run_id is not None
+        if prerequisite_manifest_digest is None:
+            prerequisite_manifest_digest = prerequisite_digest(prerequisite_run_id)
         build = build_provenance(go, environment)
         for scenario in SCENARIOS:
             scenario_data = read_json(scenario)
             run_id = f"{gate_id}-{scenario_data['scenarioId'].lower()}-{scenario_data['variantId']}-virtual"
             bundle = ROOT / "artifacts/simulation" / run_id
-            write_bundle(bundle, scenario, run_id, "test-only-transactional-port", prerequisite_run_id, build)
+            observations = gate_dir / "observations" / f"{run_id}.json"
+            run_virtual_execution(scenario, observations, environment, gate_dir, run_id)
+            write_bundle(
+                bundle,
+                scenario,
+                observations,
+                run_id,
+                "test-only-transactional-port",
+                prerequisite_run_id,
+                prerequisite_manifest_digest,
+                build,
+            )
             runs.append(bundle)
             print(f"virtual run={run_id}")
 
         compose_bundle: Path | None = None
         if not args.skip_compose:
-            compose_bundle = run_compose(gate_id, prerequisite_run_id, go, environment, gate_dir, build)
+            compose_bundle = run_compose(
+                gate_id,
+                prerequisite_run_id,
+                prerequisite_manifest_digest,
+                go,
+                environment,
+                gate_dir,
+                build,
+            )
             runs.append(compose_bundle)
             compare_projection(find_normal_virtual(runs), compose_bundle)
 
@@ -87,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
             gate_id,
             "pass" if compose_bundle else "partial",
             prerequisite_run_id,
+            prerequisite_manifest_digest,
             runs,
             build,
         )
@@ -101,8 +134,9 @@ def main(argv: list[str] | None = None) -> int:
             gate_id,
             "fail",
             prerequisite_run_id,
+            prerequisite_manifest_digest,
             runs,
-            {},
+            build,
             str(error),
         )
         print(f"SLICE 4 FAIL: {error}", file=sys.stderr)
@@ -114,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def run_foundation(go: str, environment: dict[str, str], gate_dir: Path) -> None:
     commands = (
+        (["dotnet", "tool", "restore"], ROOT),
+        (["dotnet", "tool", "run", "slopwatch", "analyze", "-d", ".", "--fail-on", "warning"], ROOT),
         ([sys.executable, "scripts/validate_docs.py"], ROOT),
         ([sys.executable, "scripts/check_public_safety.py"], ROOT),
         ([sys.executable, "scripts/check_contract_drift.py"], ROOT),
@@ -166,7 +202,9 @@ def run_foundation(go: str, environment: dict[str, str], gate_dir: Path) -> None
         raise Slice4Failure("database absence selected a runtime fallback")
 
 
-def run_prerequisite(go: str, environment: dict[str, str], gate_dir: Path) -> str:
+def run_prerequisite(
+    go: str, environment: dict[str, str], gate_dir: Path
+) -> tuple[str, str]:
     log = gate_dir / "logs/slice2-prerequisite.log"
     run(
         [sys.executable, "scripts/run_xray_simulator_gate.py", "--go", go],
@@ -178,16 +216,52 @@ def run_prerequisite(go: str, environment: dict[str, str], gate_dir: Path) -> st
     match = re.search(r"^run=(\S+)$", log.read_text(encoding="utf-8"), re.MULTILINE)
     if match is None:
         raise Slice4Failure("Slice 2 prerequisite did not report its simulation run ID")
-    return match.group(1)
+    run_id = match.group(1)
+    return run_id, prerequisite_digest(run_id)
+
+
+def prerequisite_digest(run_id: str) -> str:
+    manifest = ROOT / "artifacts/simulation" / run_id / "run-manifest.json"
+    if not manifest.is_file():
+        raise Slice4Failure(f"Slice 2 prerequisite manifest is missing: {manifest}")
+    return file_digest(manifest)
+
+
+def run_virtual_execution(
+    scenario: Path,
+    observations: Path,
+    environment: dict[str, str],
+    gate_dir: Path,
+    run_id: str,
+) -> None:
+    run(
+        [
+            "dotnet",
+            "run",
+            "--project",
+            "tests/Slice4Evidence/Slice4Evidence.csproj",
+            "--no-build",
+            "--",
+            "--scenario",
+            str(scenario),
+            "--output",
+            str(observations),
+        ],
+        ROOT,
+        environment,
+        gate_dir / "logs" / f"{run_id}-executor.log",
+        timeout=120,
+    )
 
 
 def run_compose(
     gate_id: str,
     prerequisite_run_id: str,
+    prerequisite_manifest_digest: str,
     go: str,
     environment: dict[str, str],
     gate_dir: Path,
-    build: dict[str, str],
+    build: dict[str, object],
 ) -> Path:
     run_id = f"{gate_id}-sim-016-normal-release-compose"
     project = f"cpl-slice4-{os.getpid()}"
@@ -197,7 +271,11 @@ def run_compose(
         "SIM_RUN_ID": run_id,
         "SIMULATOR_IMAGE": simulator_image,
         "CENTER_IMAGE": center_image,
+        "SLICE4_OBSERVATIONS_DIR": str((gate_dir / "observations").resolve()),
     }
+    observations_directory = gate_dir / "observations"
+    observations_directory.mkdir(parents=True, exist_ok=True)
+    observations_directory.chmod(0o777)
     base = ["podman", "compose", "-p", project, "-f", str(COMPOSE)]
     compose_log = gate_dir / "logs/compose.log"
     try:
@@ -228,6 +306,20 @@ def run_compose(
             compose_environment,
             gate_dir / "logs/center-live.log",
         )
+        run(
+            [*base, "run", "--rm", "scenario-coordinator"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/scenario-coordinator.log",
+            timeout=120,
+        )
+        run(
+            [*base, "run", "--rm", "slice4-projection-reader"],
+            ROOT,
+            compose_environment,
+            gate_dir / "logs/slice4-projection-reader.log",
+            timeout=120,
+        )
         run([*base, "stop", "center-runtime"], ROOT, compose_environment, gate_dir / "logs/center-stop.log")
         for service in ("line-probe", "xray-probe", "registration-probe", "customs-probe", "postgres-check"):
             run(
@@ -239,16 +331,30 @@ def run_compose(
             )
         scenario = ROOT / "scenarios/slice4/SIM-016-normal-release.json"
         bundle = ROOT / "artifacts/simulation" / run_id
+        observations = gate_dir / "observations" / f"{run_id}.json"
+        if not observations.is_file():
+            raise Slice4Failure("Compose projection reader did not produce executed observations")
         write_bundle(
             bundle,
             scenario,
+            observations,
             run_id,
             "compose-postgresql-and-protocol-peers",
             prerequisite_run_id,
+            prerequisite_manifest_digest,
             build | {"postgresImage": POSTGRES_IMAGE},
         )
         for source in gate_dir.glob("logs/*.log"):
-            if source.name in {"line-probe.log", "xray-probe.log", "registration-probe.log", "customs-probe.log", "postgres-check.log", "center-live.log"}:
+            if source.name in {
+                "line-probe.log",
+                "xray-probe.log",
+                "registration-probe.log",
+                "customs-probe.log",
+                "postgres-check.log",
+                "center-live.log",
+                "scenario-coordinator.log",
+                "slice4-projection-reader.log",
+            }:
                 shutil.copy2(source, bundle / "logs" / source.name)
         validate_bundle(bundle)
         print(f"compose run={run_id}")
@@ -288,31 +394,36 @@ def compare_projection(left: Path, right: Path) -> None:
         raise Slice4Failure("virtual/Compose projected outcomes differ")
 
 
-def build_provenance(go: str, environment: dict[str, str]) -> dict[str, str]:
-    return {
-        "gitCommit": subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, env=environment,
-            text=True, stdout=subprocess.PIPE, check=True,
-        ).stdout.strip(),
-        "dotnetSdk": subprocess.run(
+def build_provenance(go: str, environment: dict[str, str]) -> dict[str, object]:
+    dotnet_sdk = subprocess.run(
             ["dotnet", "--version"], cwd=ROOT, env=environment,
             text=True, stdout=subprocess.PIPE, check=True,
-        ).stdout.strip(),
-        "go": subprocess.run(
+        ).stdout.strip()
+    go_version = subprocess.run(
             [go, "env", "GOVERSION"], cwd=SIMULATOR, env=environment,
             text=True, stdout=subprocess.PIPE, check=True,
-        ).stdout.strip(),
-        "profilesDigest": profiles_digest(),
+        ).stdout.strip()
+    tree_digest, source_file_count = source_tree_digest(ROOT)
+    profiles = sorted((ROOT / "contracts/simulation").glob("synthetic-*-v*.json"))
+    schemas = sorted((ROOT / "contracts/simulation/schema").glob("*.json"))
+    container_inputs = [ROOT / "CenterRuntime.Dockerfile", ROOT / "simulator/Dockerfile", COMPOSE]
+    return {
+        "gitCommit": git_commit(ROOT),
+        "dirty": is_dirty(ROOT),
+        "sourceTreeDigest": tree_digest,
+        "sourceFileCount": source_file_count,
+        "dotnetSdk": dotnet_sdk,
+        "go": go_version,
+        "profilesDigest": digest_paths(ROOT, profiles),
+        "schemasDigest": digest_paths(ROOT, schemas),
+        "toolchainDigest": value_digest(
+            dotnet_sdk, go_version, file_digest(ROOT / "global.json")
+        ),
+        "containerInputsDigest": value_digest(
+            digest_paths(ROOT, container_inputs), POSTGRES_IMAGE
+        ),
         "postgresImage": POSTGRES_IMAGE,
     }
-
-
-def profiles_digest() -> str:
-    digest = hashlib.sha256()
-    for path in sorted((ROOT / "contracts/simulation").glob("synthetic-*-v*.json")):
-        digest.update(path.name.encode())
-        digest.update(path.read_bytes())
-    return digest.hexdigest()
 
 
 def write_gate_manifest(
@@ -320,8 +431,9 @@ def write_gate_manifest(
     gate_id: str,
     status: str,
     prerequisite_run_id: str | None,
+    prerequisite_manifest_digest: str | None,
     runs: list[Path],
-    build: dict[str, str],
+    build: dict[str, object],
     error: str | None = None,
 ) -> None:
     value = {
@@ -330,9 +442,13 @@ def write_gate_manifest(
         "slice2Prerequisite": {
             "scenarioIds": ["SIM-014", "SIM-015"],
             "simulationRunId": prerequisite_run_id,
+            "manifestDigest": prerequisite_manifest_digest,
         },
         "slice4RunIds": [path.name for path in runs],
         "buildAndProfileProvenance": build,
+        "gitCommit": build.get("gitCommit"),
+        "dirty": build.get("dirty"),
+        "sourceTreeDigest": build.get("sourceTreeDigest"),
         "postgresImage": POSTGRES_IMAGE,
         "claimsLimitedTo": "integrated import flow",
         "excludedClaims": [

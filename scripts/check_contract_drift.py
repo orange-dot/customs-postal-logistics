@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -109,11 +110,78 @@ def main() -> int:
     if [path.stem for path in shared_sources] != ["HandlingCaseId", "PostalItemIdentifier", "TransitId"]:
         errors.append("Shared.Contracts surface drifted from the three allowed identities")
 
+    postal = json.loads(
+        (ROOT / "contracts/simulation/synthetic-postal-equipment-v1.json").read_text(encoding="utf-8")
+    )
+    postal_go = (ROOT / "simulator/internal/postalprotocol/protocol.go").read_text(encoding="utf-8")
+    postal_cs = (ROOT / "src/PostalSorting.Tcp/PostalTcpWire.cs").read_text(encoding="utf-8")
+    if postal.get("contractVersion") != "postal-tcp-v1" or postal.get("capacity") != 1:
+        errors.append("Postal Equipment v1 contract identity or capacity drifted")
+    if postal.get("frame", {}).get("lengthPrefixBytes") != 4 or postal.get("frame", {}).get("maximumBodyBytes") != 65536:
+        errors.append("Postal Equipment v1 frame bounds drifted")
+    for token in ("postal-tcp-v1", "MaximumBodyBytes", "BigEndian", "sync.Mutex"):
+        if token not in postal_go:
+            errors.append(f"Postal Equipment Go boundary lacks {token}")
+    for token in ("postal-tcp-v1", "MaximumBodyBytes", "ReadUInt32BigEndian", "StrictUtf8"):
+        if token not in postal_cs:
+            errors.append(f"Postal Equipment C# boundary lacks {token}")
+
+    integrated_v3 = json.loads(
+        (ROOT / "contracts/simulation/synthetic-integrated-postal-line-v3.json").read_text(encoding="utf-8")
+    )
+    v3_go = (ROOT / "simulator/internal/integratedlinev3/device.go").read_text(encoding="utf-8")
+    v3_cs = "\n".join(
+        (ROOT / relative).read_text(encoding="utf-8")
+        for relative in (
+            "src/LineHandling.Modbus/IntegratedModbusV3Client.cs",
+            "src/LineHandling.Modbus/IntegratedPostalSnapshot.cs",
+        )
+    )
+    if integrated_v3.get("extendsProfile") != "synthetic-integrated-line-v2" or integrated_v3.get("version") != "3":
+        errors.append("integrated postal Modbus v3 no longer extends v2")
+    if integrated_v3.get("snapshotBlock", {}).get("v2PrefixRegisters") != 34:
+        errors.append("integrated postal Modbus v3 lost its 34-register v2 prefix")
+    for value in (20, 45, 34):
+        if str(value) not in v3_go or str(value) not in v3_cs:
+            errors.append(f"integrated postal Modbus v3 constant {value} drifted")
+    for token in ("PostalPlannedRoute", "PostalExceptionRoute", "WrongRoute", "FullChute", "OccupancyMismatch"):
+        if token not in v3_go:
+            errors.append(f"integrated postal Modbus v3 Go mapping lacks {token}")
+    for token in ("WritePostalCommandAsync", "PlannedRouteConfirmation", "ExceptionRouteConfirmation", "WrongRoute", "FullChute", "OccupancyMismatch"):
+        if token not in v3_cs:
+            errors.append(f"integrated postal Modbus v3 C# mapping lacks {token}")
+
+    slice5_schema = json.loads(
+        (ROOT / "contracts/simulation/schema/slice5-acceptance-v1.schema.json").read_text(encoding="utf-8")
+    )
+    slice5_catalog = json.loads(
+        (ROOT / "scenarios/slice5/slice5-acceptance-v1.json").read_text(encoding="utf-8")
+    )
+    if slice5_catalog.get("schemaVersion") != slice5_schema["properties"]["schemaVersion"]["const"] or \
+            slice5_catalog.get("profileId") != slice5_schema["properties"]["profileId"]["const"]:
+        errors.append("Slice 5 scenario catalog drifted from its schema constants")
+    if len(slice5_catalog.get("scenarios", [])) != 11 or len(slice5_catalog.get("crashPoints", [])) != 10:
+        errors.append("Slice 5 scenario or crash matrix drifted")
+    expected_variants = {
+        "planned-route", "no-read", "ambiguity", "timeout", "identity-mismatch",
+        "controller-rejection", "full-chute", "wrong-route", "accepted-unconfirmed",
+        "restriction-before-claim", "restriction-after-claim",
+    }
+    if {item.get("variantId") for item in slice5_catalog.get("scenarios", [])} != expected_variants:
+        errors.append("Slice 5 scenario variant vocabulary drifted")
+
+    golden = json.loads(
+        (ROOT / "contracts/postal/golden/sort-plan-v1.json").read_text(encoding="utf-8")
+    )
+    canonical = golden.get("canonicalJson", "")
+    if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != golden.get("checksum"):
+        errors.append("sort-plan golden checksum does not match its canonical UTF-8 projection")
+
     if errors:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("Contract drift check passed: Slice 1 and Slice 4 profiles, adapters, scenarios, and shared identities agree.")
+    print("Contract drift check passed: Slice 1, Slice 4, and Slice 5 profiles, adapters, scenarios, plans, and shared identities agree.")
     return 0
 
 

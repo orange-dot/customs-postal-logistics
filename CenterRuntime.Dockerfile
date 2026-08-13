@@ -11,6 +11,9 @@ COPY src/Xray.Contracts/ src/Xray.Contracts/
 COPY src/Xray.Runtime/ src/Xray.Runtime/
 COPY src/Xray.Serial/ src/Xray.Serial/
 COPY src/Xray.MatrixTcp/ src/Xray.MatrixTcp/
+COPY src/PostalSorting.Contracts/ src/PostalSorting.Contracts/
+COPY src/PostalSorting.Runtime/ src/PostalSorting.Runtime/
+COPY src/PostalSorting.Tcp/ src/PostalSorting.Tcp/
 COPY src/CenterRuntime.Postgres/ src/CenterRuntime.Postgres/
 COPY src/CenterRuntime.DatabaseMigrator/ src/CenterRuntime.DatabaseMigrator/
 COPY src/CenterRuntime.Host/ src/CenterRuntime.Host/

@@ -1,0 +1,54 @@
+{
+  "profileId": "synthetic-postal-equipment-v1",
+  "version": "1",
+  "environment": "simulation",
+  "transport": "length-framed-tcp",
+  "frame": {
+    "lengthPrefixBytes": 4,
+    "lengthByteOrder": "big-endian",
+    "bodyEncoding": "utf-8-json",
+    "maximumBodyBytes": 65536,
+    "bidirectional": true
+  },
+  "contractVersion": "postal-tcp-v1",
+  "operationKinds": [
+    "PreparePostalRoute",
+    "ClearPostalRoute"
+  ],
+  "queryKinds": [
+    "GetPostalOperationStatus"
+  ],
+  "idempotencyKey": [
+    "operationId",
+    "payloadHash",
+    "ownerEpoch"
+  ],
+  "capacity": 1,
+  "observationHistoryCapacity": 32,
+  "ownerEpochHighWaterSurvivesRestart": true,
+  "failureVocabulary": [
+    "zero_length_frame",
+    "oversize_frame",
+    "stalled_body",
+    "trailing_json",
+    "duplicate_property",
+    "unknown_kind",
+    "invalid_utf8",
+    "source_gap",
+    "source_reorder",
+    "write_timeout",
+    "observation_history_unavailable"
+  ],
+  "claims": [
+    "synthetic postal controller protocol semantics",
+    "owner epoch fencing and idempotency",
+    "capacity-one prepare-to-clear lifecycle",
+    "bounded observation replay"
+  ],
+  "excludedClaims": [
+    "production Postal Equipment compatibility",
+    "SQ-005 bulk or EDI exchange",
+    "hardware safety",
+    "production timing"
+  ]
+}

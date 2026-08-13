@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/LineHandling.Runtime/LineHandling.Runtime.csproj" />
+    <ProjectReference Include="../../src/Shared.Contracts/Shared.Contracts.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+</Project>

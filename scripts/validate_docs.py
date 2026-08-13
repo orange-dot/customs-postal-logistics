@@ -18,9 +18,10 @@ SIMULATION_BASELINE = ROOT / "docs" / "simulation.md"
 SLICE_1_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-1.md"
 SLICE_2_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-2-xray.md"
 SLICE_4_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-4-integrated-import-line.md"
+SLICE_5_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-5-postal-sorting.md"
 SIMULATOR_QUEUE = ROOT / "docs" / "backlog" / "simulator-capability-queue.md"
-ACCEPTED_ADR_NUMBERS = tuple(range(1, 44))
-SIMULATION_ADR_NUMBERS = tuple(range(33, 44))
+ACCEPTED_ADR_NUMBERS = tuple(range(1, 46))
+SIMULATION_ADR_NUMBERS = tuple(range(33, 46))
 LINK_PATTERN = re.compile(r"\[[^]]*\]\(([^)]+)\)")
 ADR_FILE_PATTERN = re.compile(r"^(?P<number>\d{4})-.+\.md$")
 ADR_HEADING_PATTERN = re.compile(
@@ -374,6 +375,81 @@ def validate_slice_4_backlog(errors: list[str]) -> None:
         errors.append("README.md: implementation Slice 4 backlog is not linked")
 
 
+def validate_slice_5_backlog(errors: list[str]) -> None:
+    try:
+        text = SLICE_5_BACKLOG.read_text(encoding="utf-8")
+    except OSError as error:
+        errors.append(f"docs/backlog/implementation-slice-5-postal-sorting.md: {error}")
+        return
+
+    for required in (
+        "Status: Complete — Gates 0, C, S, R1–R4, and A are closed by execution-backed evidence",
+        "ADR 0044",
+        "ADR 0045",
+        "Gate 0 — prerequisite truth",
+        "Gate S — standalone peers",
+        "Gate R4 — mailboxes and clear lifecycle",
+        "python3 scripts/run_postal_simulator_gate.py",
+        "python3 scripts/run_slice.py --slice 5",
+        "SIM-001",
+        "SIM-009",
+        "SIM-011",
+        "artifacts/simulation/<SimulationRunId>/",
+        "SQ-005",
+    ):
+        if required not in text:
+            errors.append(
+                "docs/backlog/implementation-slice-5-postal-sorting.md: "
+                f"missing required contract text {required!r}"
+            )
+
+    for relative in (
+        "contracts/simulation/synthetic-postal-equipment-v1.json",
+        "contracts/simulation/synthetic-integrated-postal-line-v3.json",
+        "contracts/simulation/schema/slice5-acceptance-v1.schema.json",
+        "contracts/postal/schema/postal-tcp-v1.schema.json",
+        "contracts/postal/schema/sort-plan-v1.schema.json",
+        "contracts/postal/golden/sort-plan-v1.json",
+        "contracts/postal/fixtures/local-sort-plan-v1.json",
+        "scenarios/slice5/slice5-acceptance-v1.json",
+        "deploy/slice5/compose.yaml",
+        "scripts/run_postal_simulator_gate.py",
+        "scripts/run_slice5.py",
+        "scripts/slice5_evidence.py",
+        "simulator/cmd/postald/main.go",
+        "simulator/cmd/postal-probe/main.go",
+        "simulator/cmd/line-v3-probe/main.go",
+        "src/PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "src/PostalSorting.Runtime/PostalSorting.Runtime.csproj",
+        "src/PostalSorting.Tcp/PostalSorting.Tcp.csproj",
+        "tests/PostalSortingChecks/PostalSortingChecks.csproj",
+        "tests/Slice5Evidence/Slice5Evidence.csproj",
+    ):
+        if not (ROOT / relative).is_file():
+            errors.append(f"Slice 5 completion references missing {relative}")
+
+    readme = README.read_text(encoding="utf-8")
+    expected_link = (
+        "[Implementation Slice 5 physically confirmed postal sorting]"
+        "(docs/backlog/implementation-slice-5-postal-sorting.md)"
+    )
+    if expected_link not in readme:
+        errors.append("README.md: implementation Slice 5 backlog is not linked")
+
+    queue = " ".join(SIMULATOR_QUEUE.read_text(encoding="utf-8").split())
+    for required in (
+        "Slice 4 Gate A is closed only by its repaired execution-backed evidence",
+        "registration batch/read subset of `SQ-004`",
+        "Postal Equipment v1 is the Slice 5 real-time boundary",
+        "The whole `SQ-005` capability remains queued",
+    ):
+        if required not in queue:
+            errors.append(
+                "docs/backlog/simulator-capability-queue.md: "
+                f"missing Slice 5 governance text {required!r}"
+            )
+
+
 def normalize_title(title: str) -> str:
     return " ".join(title.split()).casefold()
 
@@ -388,6 +464,7 @@ def main() -> int:
     validate_slice_1_backlog(errors)
     validate_slice_2_backlog(errors)
     validate_slice_4_backlog(errors)
+    validate_slice_5_backlog(errors)
 
     if errors:
         for error in errors:

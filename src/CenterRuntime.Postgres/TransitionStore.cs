@@ -222,7 +222,29 @@ public sealed class TransitionStore(IDbContextFactory<CenterRuntimeDbContext> co
             .OrderBy(effect => effect.CommandSequence)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        return rows.Select(row => ToRecoverable(row, row.OwnerEpoch != activeOwnerEpoch)).ToArray();
+        var claimed = nameof(PhysicalEffectStatus.Claimed);
+        return rows.Select(row => ToRecoverable(
+            row,
+            row.OwnerEpoch != activeOwnerEpoch || row.Status == claimed)).ToArray();
+    }
+
+    public async Task<IReadOnlyList<PersistedRuntimeEvent>> LoadRuntimeEventsAsync(
+        string lineId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await context.RuntimeEvents.AsNoTracking()
+            .Where(item => item.LineId == lineId)
+            .OrderBy(item => item.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return rows.Select(item => new PersistedRuntimeEvent(
+            item.Id,
+            item.LineId,
+            item.AggregateRevision,
+            item.Kind,
+            item.Payload,
+            item.OccurredAt)).ToArray();
     }
 
     private static RecoverableEffect ToRecoverable(PendingEffectEntity effect, bool requiresReconciliation) => new(
@@ -235,7 +257,7 @@ public sealed class TransitionStore(IDbContextFactory<CenterRuntimeDbContext> co
         effect.TransitId is null ? null : new TransitId(effect.TransitId),
         effect.ExpectedSnapshotRevision,
         Enum.Parse<PhysicalEffectStatus>(effect.Status),
-        requiresReconciliation || effect.Status is nameof(PhysicalEffectStatus.Claimed));
+        requiresReconciliation);
 
     private static bool IsAllowedProgression(PhysicalEffectStatus expected, PhysicalEffectStatus next) =>
         (expected, next) switch

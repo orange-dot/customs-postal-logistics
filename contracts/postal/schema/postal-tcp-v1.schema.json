@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/customs-postal-logistics/postal-tcp-v1.schema.json",
+  "title": "Postal Equipment TCP envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "messageKind",
+    "requestMessageId",
+    "responseCorrelationId",
+    "targetOperationId",
+    "ownerEpoch",
+    "postalDeviceEpoch",
+    "sourceSequence",
+    "sourceTime",
+    "canonicalPayloadHash",
+    "body"
+  ],
+  "properties": {
+    "contractVersion": { "const": "postal-tcp-v1" },
+    "messageKind": {
+      "enum": [
+        "PreparePostalRoute",
+        "ClearPostalRoute",
+        "GetPostalOperationStatus",
+        "PostalOperationStatus",
+        "SubscribeObservations",
+        "PostalObservation",
+        "ObservationHistoryUnavailable",
+        "ProtocolError"
+      ]
+    },
+    "requestMessageId": { "type": "string", "minLength": 1 },
+    "responseCorrelationId": { "type": ["string", "null"] },
+    "targetOperationId": { "type": ["string", "null"] },
+    "ownerEpoch": { "type": "integer", "minimum": 0 },
+    "postalDeviceEpoch": { "type": "integer", "minimum": 0 },
+    "sourceSequence": { "type": "integer", "minimum": 0 },
+    "sourceTime": { "type": "string", "format": "date-time" },
+    "canonicalPayloadHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "body": { "type": "object" }
+  }
+}

@@ -78,9 +78,32 @@ RequireReferences(
     errors);
 RequireReferences(
     root,
+    "src/PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+    ["../Shared.Contracts/Shared.Contracts.csproj"],
+    errors);
+RequireReferences(
+    root,
+    "src/PostalSorting.Runtime/PostalSorting.Runtime.csproj",
+    [
+        "../PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "../Shared.Contracts/Shared.Contracts.csproj",
+    ],
+    errors);
+RequireReferences(
+    root,
+    "src/PostalSorting.Tcp/PostalSorting.Tcp.csproj",
+    [
+        "../PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "../PostalSorting.Runtime/PostalSorting.Runtime.csproj",
+    ],
+    errors);
+RequireReferences(
+    root,
     "src/CenterRuntime.Postgres/CenterRuntime.Postgres.csproj",
     [
         "../LineHandling.Runtime/LineHandling.Runtime.csproj",
+        "../PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "../PostalSorting.Runtime/PostalSorting.Runtime.csproj",
         "../Shared.Contracts/Shared.Contracts.csproj",
         "../Xray.Runtime/Xray.Runtime.csproj",
     ],
@@ -88,7 +111,11 @@ RequireReferences(
 RequireReferences(
     root,
     "src/CenterRuntime.DatabaseMigrator/CenterRuntime.DatabaseMigrator.csproj",
-    ["../CenterRuntime.Postgres/CenterRuntime.Postgres.csproj"],
+    [
+        "../CenterRuntime.Postgres/CenterRuntime.Postgres.csproj",
+        "../PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "../PostalSorting.Runtime/PostalSorting.Runtime.csproj",
+    ],
     errors);
 RequireReferences(
     root,
@@ -98,6 +125,9 @@ RequireReferences(
         "../LineHandling.Contracts/LineHandling.Contracts.csproj",
         "../LineHandling.Modbus/LineHandling.Modbus.csproj",
         "../LineHandling.Runtime/LineHandling.Runtime.csproj",
+        "../PostalSorting.Contracts/PostalSorting.Contracts.csproj",
+        "../PostalSorting.Runtime/PostalSorting.Runtime.csproj",
+        "../PostalSorting.Tcp/PostalSorting.Tcp.csproj",
         "../Xray.Contracts/Xray.Contracts.csproj",
         "../Xray.MatrixTcp/Xray.MatrixTcp.csproj",
         "../Xray.Runtime/Xray.Runtime.csproj",
@@ -106,7 +136,7 @@ RequireReferences(
     errors);
 
 var publicType = new Regex(@"^public\s+(?:(?:sealed|readonly|abstract)\s+)*(?:class|record|struct|enum|interface|union)\b", RegexOptions.Multiline);
-foreach (var contractProject in new[] { "LineHandling.Contracts", "Xray.Contracts" })
+foreach (var contractProject in new[] { "LineHandling.Contracts", "Xray.Contracts", "PostalSorting.Contracts" })
 {
     var contracts = Path.Combine(root, "src", contractProject);
     foreach (var source in Directory.EnumerateFiles(contracts, "*.cs"))
@@ -152,6 +182,7 @@ foreach (var pureDecisionPath in new[]
     "src/LineHandling.Runtime/RegistrationAndCustomsDomain.cs",
     "src/Xray.Runtime/XrayCorrelationControl.cs",
     "src/Xray.Runtime/XrayOperationControl.cs",
+    "src/PostalSorting.Runtime/PostalSortControl.cs",
 })
 {
     var pureDecision = File.ReadAllText(Path.Combine(
@@ -173,6 +204,47 @@ foreach (var pureDecisionPath in new[]
             errors.Add($"pure decision {pureDecisionPath} uses forbidden ambient capability: {forbidden}");
         }
     }
+}
+
+var postalDomainSources = Directory.EnumerateFiles(
+        Path.Combine(root, "src", "PostalSorting.Runtime"),
+        "*.cs")
+    .Select(path => (Path: path, Content: File.ReadAllText(path)))
+    .ToArray();
+foreach (var source in postalDomainSources)
+{
+    foreach (var forbidden in new[]
+    {
+        "Microsoft.EntityFrameworkCore",
+        "System.Net",
+        "System.IO",
+        "HttpClient",
+        "TcpClient",
+        "Modbus",
+        "CenterRuntime.Host",
+    })
+    {
+        if (source.Content.Contains(forbidden, StringComparison.Ordinal))
+        {
+            errors.Add($"Postal domain references infrastructure capability {forbidden}: {Path.GetFileName(source.Path)}");
+        }
+    }
+}
+
+var postalControl = File.ReadAllText(Path.Combine(root, "src", "PostalSorting.Runtime", "PostalSortControl.cs"));
+foreach (var wildcard in new[] { "_ =>", "default =>", "var =>" })
+{
+    if (postalControl.Contains(wildcard, StringComparison.Ordinal))
+    {
+        errors.Add($"Postal native union consumer contains wildcard arm: {wildcard}");
+    }
+}
+if (!postalControl.Contains("null => throw", StringComparison.Ordinal) ||
+    !postalControl.Contains("internal union AdmissionDecision", StringComparison.Ordinal) ||
+    !postalControl.Contains("internal union RouteSelectionDecision", StringComparison.Ordinal) ||
+    !postalControl.Contains("internal union DispatchDecision", StringComparison.Ordinal))
+{
+    errors.Add("Postal operation-specific native unions must be internal and consumed with an explicit null arm.");
 }
 
 var runtimeSources = Directory.EnumerateFiles(

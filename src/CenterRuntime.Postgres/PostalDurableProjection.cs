@@ -1,0 +1,25 @@
+namespace CenterRuntime.Postgres;
+
+public sealed record PostalDurableProjection(
+    Guid PostalSortCaseId,
+    Guid RouteIntentId,
+    long CaseRevision,
+    string RecognitionOutcome,
+    string ExceptionReason,
+    string RouteProgress,
+    string PhysicalOutcome,
+    string? RecognitionHistoryHead,
+    string? PinnedPlanKey,
+    string? PinnedPlanChecksum,
+    string? PinnedPlanStatus,
+    string? LogicalDestination,
+    ushort? ExpectedPort,
+    ushort? ObservedPort,
+    string? ControllerPrepareStatus,
+    string? ControllerClearStatus,
+    bool ControllerSlotReady,
+    bool RetrievalRequired,
+    string? PhysicalEffectStatus,
+    string ContractProfileId,
+    int ContractProfileVersion,
+    string ContractProfileDigest);

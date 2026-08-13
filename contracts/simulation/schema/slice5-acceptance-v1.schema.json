@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:customs-postal-logistics:slice5-acceptance:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileId", "crashPoints", "scenarios"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "profileId": { "const": "synthetic-integrated-postal-line-v3" },
+    "crashPoints": { "type": "array", "minItems": 10, "items": { "type": "string", "minLength": 1 } },
+    "scenarios": {
+      "type": "array",
+      "minItems": 11,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scenarioId", "variantId", "recognitionOutcome", "controllerFailure", "plantFailure", "restrictionOrder", "expectedProjection"],
+        "properties": {
+          "scenarioId": { "type": "string" },
+          "variantId": { "type": "string" },
+          "recognitionOutcome": { "enum": ["Recognized", "NoRead", "Ambiguous", "TimedOut", "IdentityMismatch"] },
+          "controllerFailure": { "enum": ["none", "controller-rejection"] },
+          "plantFailure": { "enum": ["none", "full-chute", "wrong-route", "accepted-unconfirmed"] },
+          "restrictionOrder": { "enum": ["none", "before-claim", "after-claim"] },
+          "expectedProjection": { "type": "object" }
+        }
+      }
+    }
+  }
+}

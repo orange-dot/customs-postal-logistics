@@ -1,5 +1,6 @@
 using CenterRuntime.Postgres;
 using CustomsPostalLogistics.LineHandling.Modbus;
+using CustomsPostalLogistics.PostalSorting.Tcp;
 using CustomsPostalLogistics.Xray.MatrixTcp;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,16 @@ public static class IntegratedHost
             profile.ModbusUnitId,
             profile.OperationTimeout));
         builder.Services.AddSingleton<IntegratedModbusClient>();
+        builder.Services.AddSingleton(new IntegratedModbusV3Options(
+            profile.ModbusHost,
+            profile.ModbusPort,
+            profile.OperationTimeout));
+        builder.Services.AddSingleton<IntegratedModbusV3Client>();
+        builder.Services.AddSingleton(new PostalTcpOptions(
+            profile.PostalHost,
+            profile.PostalPort,
+            profile.OperationTimeout));
+        builder.Services.AddSingleton<PostalTcpClient>();
         builder.Services.AddSingleton(provider => new RegistrationClient(new HttpClient
         {
             BaseAddress = profile.RegistrationBaseAddress,
@@ -57,13 +68,23 @@ public static class IntegratedHost
             provider.GetRequiredService<TimeProvider>())));
         builder.Services.AddSingleton<IntegratedCenterRuntimeWorker>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<IntegratedCenterRuntimeWorker>());
+        builder.Services.AddSingleton<PostalSortingCoordinator>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<PostalSortingCoordinator>());
 
         var app = builder.Build();
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
-        app.MapGet("/health/ready", (IntegratedCenterRuntimeWorker worker) =>
-            worker.BusinessReady
-                ? Results.Ok(worker.Health)
-                : Results.Json(worker.Health, statusCode: 503));
+        app.MapGet("/health/ready", (
+            IntegratedCenterRuntimeWorker worker,
+            PostalSortingCoordinator postal) =>
+        {
+            var ready = worker.BusinessReady && (!profile.PostalSortingEnabled || postal.Health.BusinessReady);
+            var value = new { line = worker.Health, postal = postal.Health };
+            return ready ? Results.Ok(value) : Results.Json(value, statusCode: 503);
+        });
+        app.MapGet("/health/postal", (PostalSortingCoordinator postal) =>
+            postal.Health.BusinessReady
+                ? Results.Ok(postal.Health)
+                : Results.Json(postal.Health, statusCode: 503));
         app.MapPost("/simulation/v2/transits", async (
             IntegratedTransitRequest request,
             IntegratedCenterRuntimeWorker worker,
@@ -71,6 +92,59 @@ public static class IntegratedHost
         {
             var accepted = await worker.TrackTransitAsync(request, cancellationToken).ConfigureAwait(false);
             return accepted ? Results.Accepted() : Results.Conflict();
+        });
+        if (profile.PostalSortingEnabled)
+        {
+            app.MapPost("/simulation/v3/released-handoffs", async (
+                ReleasedHandoffSeedRequest request,
+                IntegratedCenterRuntimeWorker worker,
+                CancellationToken cancellationToken) =>
+            {
+                var accepted = await worker.SeedReleasedHandoffAsync(request, cancellationToken).ConfigureAwait(false);
+                return accepted ? Results.Accepted() : Results.Conflict();
+            });
+            app.MapPost("/simulation/v3/postal/sorts", async (
+                PostalSortExecutionRequest request,
+                PostalSortingCoordinator coordinator,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await coordinator.SortAsync(request, cancellationToken).ConfigureAwait(false);
+                return result.Accepted ? Results.Ok(result) : Results.Json(result, statusCode: 409);
+            });
+            app.MapPost("/simulation/v3/postal/restrictions", async (
+                PostalRestrictionRequest request,
+                PostalSortingCoordinator coordinator,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await coordinator.ObserveRestrictionAsync(request, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.Disposition is PostalCausalInboxDisposition.Accepted or PostalCausalInboxDisposition.Replay
+                    ? Results.Ok(result)
+                    : Results.Json(result, statusCode: 409);
+            });
+        }
+        app.MapGet("/simulation/v2/state", (IntegratedCenterRuntimeWorker worker) =>
+        {
+            if (worker.CurrentSnapshot is not { } snapshot)
+            {
+                return Results.Json(new { status = "starting" }, statusCode: 503);
+            }
+            return Results.Ok(new
+            {
+                aggregateRevision = snapshot.AggregateRevision,
+                lineMode = snapshot.Mode.ToString(),
+                transits = snapshot.Transits.Values
+                    .OrderBy(transit => transit.TransitId.Value, StringComparer.Ordinal)
+                    .Select(transit => new
+                    {
+                        transitId = transit.TransitId.Value,
+                        handlingCaseId = transit.HandlingCaseId?.Value,
+                        xrayOwnership = transit.XrayOwnership.ToString(),
+                        location = transit.Location,
+                        customsDisposition = transit.CustomsDisposition.ToString(),
+                        physicalOutcome = transit.PhysicalOutcome.ToString(),
+                    }),
+            });
         });
         await app.RunAsync().ConfigureAwait(false);
         return 0;
@@ -91,3 +165,9 @@ public sealed record IntegratedTransitRequest(
     string? PostalValue,
     string Location,
     string Route);
+
+public sealed record ReleasedHandoffSeedRequest(
+    string TransitId,
+    Guid HandlingCaseId,
+    string PostalScheme,
+    string PostalValue);

@@ -1,6 +1,6 @@
 # Architecture Baseline
 
-Status: Accepted baseline (2026-08-10)
+Status: Accepted baseline (2026-08-12)
 
 ## System boundary
 
@@ -187,6 +187,10 @@ physically executed.
 - `TransitId` identifies one physical induction and passage through a line.
 - `ReadObservationId` identifies one scanner observation with zero, one, or
   several candidate codes.
+- `PostalSortCaseId` identifies one admitted local postal-sorting case bound
+  uniquely to a handling case and transit.
+- `RouteIntentId` identifies the planned or exception route intention retained
+  through controller and plant correlation.
 - `ContainerIdentifier` identifies a physical grouping and is never
   interchangeable with an item identifier.
 - `DispatchId` identifies a sender-owned dispatch and manifest.
@@ -301,6 +305,25 @@ immutable domain snapshots; `xmin` remains only an additional storage
 concurrency token. A dedicated migrator owns schema changes, and the host has
 no database creation, migration, JSON, or in-memory fallback path.
 
+Slice 5 extends that same owner-fenced line and PostgreSQL session with Postal
+Sorting. `PostalSortingCoordinator` owns one bidirectional length-framed
+Postal Equipment v1 session, but the line mailbox remains the sole line writer
+and sole physical-effect claim authority. Recognition, exception reason,
+controller progress, and physical outcome are separate state dimensions. The
+irreversible point is the transaction that rechecks lease, revisions,
+restriction, pinned plan, and topology; changes the route to
+`DispatchAuthorized`; and claims exactly one Modbus v3 effect. A restriction
+committed earlier prevents positive dispatch, while one committed later
+appends `RetrievalRequired` without rewriting physical history.
+
+Postal Equipment acceptance is never physical truth. The integrated plant v3
+readback must match the complete case/route/effect/profile/epoch/sequence/port
+tuple and the line-derived single occupant before a planned or exception route
+is confirmed. The capacity-one controller remains occupied until a correlated
+clear observation. Local sort plans are canonical, versioned deployment
+inputs imported and revoked only by the database migrator; the host never
+reads a plan file. `SQ-005` bulk exchange remains a future boundary.
+
 The public emulator catalogue also covers independent control, postal
 equipment, registration, EDI, customs/operator, and inter-centre peers.
 Independent control simulation includes interception, manual-inspection
@@ -335,8 +358,9 @@ Kubernetes is the canonical distributed simulation platform. Neither is a
 domain dependency, and Kubernetes is not required for the fast deterministic
 developer loop.
 
-ADR 0043 selects PostgreSQL with EF/Npgsql for Center Runtime Slice 4 state and
-history; it deliberately does not select full event sourcing. No broker,
+ADRs 0043 and 0045 select PostgreSQL with EF/Npgsql for Center Runtime state,
+history, and local sort-plan deployment; they deliberately do not select full
+event sourcing. No broker,
 distributed consensus implementation, cloud, future microservice split, or
 actor-per-item topology is selected by this baseline. Each still requires
 measured evidence and a separate ADR.

@@ -63,6 +63,7 @@ public enum PhysicalEffectStatus
     DeviceAcknowledged,
     PhysicallyObserved,
     Confirmed,
+    ReconciliationRequired,
 }
 
 public sealed record EquipmentHealth(bool ModbusReady, bool XrayReady, bool MatrixReady);

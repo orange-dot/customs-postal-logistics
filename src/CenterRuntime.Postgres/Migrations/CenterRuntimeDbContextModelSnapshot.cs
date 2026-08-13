@@ -16,7 +16,7 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20260811210224_InitialSlice4";
+    public override string LastMigrationId => "20260812132618_Slice5PostalSorting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,53 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("CenterRuntime.Postgres.CenterProfileEntity", b =>
+            {
+                b.Property<string>("CenterProfileId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("center_profile_id");
+
+                b.Property<int>("ExceptionPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("exception_port");
+
+                b.Property<DateTimeOffset>("ReviewedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reviewed_at");
+
+                b.Property<string>("TopologyDigest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("topology_digest");
+
+                b.HasKey("CenterProfileId");
+
+                b.ToTable("center_profiles");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.CenterProfilePortEntity", b =>
+            {
+                b.Property<string>("CenterProfileId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("center_profile_id");
+
+                b.Property<string>("TopologyDigest")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("topology_digest");
+
+                b.Property<int>("PhysicalPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("physical_port");
+
+                b.HasKey("CenterProfileId", "TopologyDigest", "PhysicalPort");
+
+                b.ToTable("center_profile_ports");
+            });
 
         modelBuilder.Entity("CenterRuntime.Postgres.CustomsRequirementEntity", b =>
             {
@@ -287,6 +334,22 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("command_sequence");
 
+                b.Property<string>("ContractProfileDigest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("contract_profile_digest");
+
+                b.Property<string>("ContractProfileId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("contract_profile_id");
+
+                b.Property<int>("ContractProfileVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("contract_profile_version");
+
                 b.Property<long>("ExpectedSnapshotRevision")
                     .HasColumnType("bigint")
                     .HasColumnName("expected_snapshot_revision");
@@ -332,6 +395,660 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("pending_effects");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalCausalInboxEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CanonicalHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("canonical_hash");
+
+                b.Property<long>("CausalPredecessorRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("causal_predecessor_revision");
+
+                b.Property<string>("MessageId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("message_id");
+
+                b.Property<string>("MessageKind")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("message_kind");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.Property<string>("ResultJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("result_json");
+
+                b.Property<Guid>("RouteIntentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_intent_id");
+
+                b.Property<long>("SourceAggregateRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("source_aggregate_revision");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MessageId")
+                    .IsUnique();
+
+                b.HasIndex("PostalSortCaseId");
+
+                b.ToTable("postal_causal_inbox");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalCausalOutboxEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CanonicalHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("canonical_hash");
+
+                b.Property<long>("CausalPredecessorRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("causal_predecessor_revision");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DispatchedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dispatched_at");
+
+                b.Property<string>("MessageId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("message_id");
+
+                b.Property<string>("MessageKind")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("message_kind");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload_json");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<Guid>("RouteIntentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_intent_id");
+
+                b.Property<long>("SourceAggregateRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("source_aggregate_revision");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MessageId")
+                    .IsUnique();
+
+                b.HasIndex("PostalSortCaseId");
+
+                b.ToTable("postal_causal_outbox");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalControlEpisodeEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Episode")
+                    .HasColumnType("integer")
+                    .HasColumnName("episode");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("reason");
+
+                b.Property<bool>("RetrievalRequired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("retrieval_required");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PostalSortCaseId", "Episode")
+                    .IsUnique();
+
+                b.ToTable("postal_control_episodes");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalEventHistoryEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("AggregateRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("aggregate_revision");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload_json");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PostalSortCaseId", "AggregateRevision", "Id");
+
+                b.ToTable("postal_event_history");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalOperationEntity", b =>
+            {
+                b.Property<string>("OperationId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("operation_id");
+
+                b.Property<string>("OperationKind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("operation_kind");
+
+                b.Property<long>("OwnerEpoch")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_epoch");
+
+                b.Property<string>("PayloadHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("payload_hash");
+
+                b.Property<decimal>("PostalDeviceEpoch")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("postal_device_epoch");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<Guid>("RouteIntentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_intent_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("OperationId");
+
+                b.HasIndex("PostalSortCaseId");
+
+                b.HasIndex("OperationId", "PayloadHash", "OwnerEpoch")
+                    .IsUnique();
+
+                b.ToTable("postal_operations");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalOperationEventEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Detail")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("detail");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("OperationId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("operation_id");
+
+                b.Property<decimal>("PostalDeviceEpoch")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("postal_device_epoch");
+
+                b.Property<decimal>("SourceSequence")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("source_sequence");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OperationId", "PostalDeviceEpoch", "SourceSequence")
+                    .IsUnique();
+
+                b.ToTable("postal_operation_events");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalPhysicalEffectEntity", b =>
+            {
+                b.Property<Guid>("EffectId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("effect_id");
+
+                b.Property<long>("CaseRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("case_revision");
+
+                b.Property<DateTimeOffset?>("ClaimedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("claimed_at");
+
+                b.Property<long>("CommandSequence")
+                    .HasColumnType("bigint")
+                    .HasColumnName("command_sequence");
+
+                b.Property<string>("ContractProfileDigest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("contract_profile_digest");
+
+                b.Property<string>("ContractProfileId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("contract_profile_id");
+
+                b.Property<int>("ContractProfileVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("contract_profile_version");
+
+                b.Property<string>("EffectHash")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("effect_hash");
+
+                b.Property<int>("ExpectedPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("expected_port");
+
+                b.Property<long>("ExpectedSnapshotRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("expected_snapshot_revision");
+
+                b.Property<Guid>("HandlingCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("handling_case_id");
+
+                b.Property<bool>("IsExceptionRoute")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_exception_route");
+
+                b.Property<string>("LineId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("line_id");
+
+                b.Property<long>("OwnerEpoch")
+                    .HasColumnType("bigint")
+                    .HasColumnName("owner_epoch");
+
+                b.Property<string>("PayloadHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("payload_hash");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<Guid>("RouteIntentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_intent_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("TransitId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("transit_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("EffectId");
+
+                b.HasIndex("PostalSortCaseId");
+
+                b.HasIndex("LineId", "OwnerEpoch", "CommandSequence")
+                    .IsUnique();
+
+                b.ToTable("postal_physical_effects");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalRecognitionHistoryEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("ExceptionReason")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("exception_reason");
+
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("observation_id");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload_json");
+
+                b.Property<decimal>("PostalDeviceEpoch")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("postal_device_epoch");
+
+                b.Property<Guid>("PostalSortCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<decimal>("SourceSequence")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("source_sequence");
+
+                b.Property<DateTimeOffset>("SourceTime")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("source_time");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ObservationId")
+                    .IsUnique();
+
+                b.HasIndex("PostalSortCaseId", "PostalDeviceEpoch", "SourceSequence")
+                    .IsUnique();
+
+                b.ToTable("postal_recognition_history");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalSortCaseEntity", b =>
+            {
+                b.Property<Guid>("PostalSortCaseId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("postal_sort_case_id");
+
+                b.Property<bool>("ActiveRestriction")
+                    .HasColumnType("boolean")
+                    .HasColumnName("active_restriction");
+
+                b.Property<long>("AggregateRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("aggregate_revision");
+
+                b.Property<bool>("ControllerSlotOccupied")
+                    .HasColumnType("boolean")
+                    .HasColumnName("controller_slot_occupied");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ExceptionReason")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("exception_reason");
+
+                b.Property<int?>("ExpectedPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("expected_port");
+
+                b.Property<Guid>("HandlingCaseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("handling_case_id");
+
+                b.Property<bool>("IsExceptionRoute")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_exception_route");
+
+                b.Property<decimal>("LastPostalSourceSequence")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("last_postal_source_sequence");
+
+                b.Property<string>("LineId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("line_id");
+
+                b.Property<string>("LogicalDestination")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("logical_destination");
+
+                b.Property<int?>("ObservedPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("observed_port");
+
+                b.Property<string>("PhysicalOutcome")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("physical_outcome");
+
+                b.Property<string>("PinnedCenterProfileId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("pinned_center_profile_id");
+
+                b.Property<DateTimeOffset?>("PinnedEffectiveFrom")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pinned_effective_from");
+
+                b.Property<DateTimeOffset?>("PinnedExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pinned_expires_at");
+
+                b.Property<string>("PinnedPlanChecksum")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("pinned_plan_checksum");
+
+                b.Property<string>("PinnedPlanId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("pinned_plan_id");
+
+                b.Property<string>("PinnedPlanStatus")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("pinned_plan_status");
+
+                b.Property<string>("PinnedPlanVersion")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("pinned_plan_version");
+
+                b.Property<string>("PinnedRoutingCode")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("pinned_routing_code");
+
+                b.Property<string>("PinnedTopologyDigest")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("pinned_topology_digest");
+
+                b.Property<decimal>("PostalDeviceEpoch")
+                    .HasColumnType("numeric(20,0)")
+                    .HasColumnName("postal_device_epoch");
+
+                b.Property<string>("PostalIdentifierScheme")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("postal_identifier_scheme");
+
+                b.Property<string>("PostalIdentifierValue")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("postal_identifier_value");
+
+                b.Property<string>("RecognitionOutcome")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("recognition_outcome");
+
+                b.Property<Guid>("RouteIntentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("route_intent_id");
+
+                b.Property<string>("RouteProgress")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("route_progress");
+
+                b.Property<long>("SourceLineRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("source_line_revision");
+
+                b.Property<string>("TransitId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("transit_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("PostalSortCaseId");
+
+                b.HasIndex("LineId")
+                    .IsUnique()
+                    .HasFilter("controller_slot_occupied");
+
+                b.HasIndex("RouteIntentId")
+                    .IsUnique();
+
+                b.HasIndex("HandlingCaseId", "TransitId")
+                    .IsUnique();
+
+                b.ToTable("postal_sort_cases");
             });
 
         modelBuilder.Entity("CenterRuntime.Postgres.RegistrationSnapshotEntity", b =>
@@ -410,6 +1127,175 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("runtime_events");
             });
 
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanEntity", b =>
+            {
+                b.Property<string>("CenterProfileId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("center_profile_id");
+
+                b.Property<string>("PlanId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_id");
+
+                b.Property<string>("PlanVersion")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_version");
+
+                b.Property<string>("Checksum")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("checksum");
+
+                b.Property<DateTimeOffset>("EffectiveFrom")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("effective_from");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset>("ImportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("imported_at");
+
+                b.Property<int>("SchemaVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("schema_version");
+
+                b.Property<string>("TopologyDigest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("topology_digest");
+
+                b.HasKey("CenterProfileId", "PlanId", "PlanVersion");
+
+                b.HasIndex("Checksum");
+
+                b.HasIndex("CenterProfileId", "TopologyDigest");
+
+                b.ToTable("sort_plans");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanEntryEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CenterProfileId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("center_profile_id");
+
+                b.Property<string>("LogicalDestination")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("logical_destination");
+
+                b.Property<int>("PhysicalPort")
+                    .HasColumnType("integer")
+                    .HasColumnName("physical_port");
+
+                b.Property<string>("PlanId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_id");
+
+                b.Property<string>("PlanVersion")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_version");
+
+                b.Property<string>("RoutingCode")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("routing_code");
+
+                b.Property<string>("TopologyDigest")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("topology_digest");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CenterProfileId", "TopologyDigest", "PhysicalPort");
+
+                b.HasIndex("CenterProfileId", "PlanId", "PlanVersion", "RoutingCode")
+                    .IsUnique();
+
+                b.ToTable("sort_plan_entries");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanStatusEventEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CenterProfileId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("center_profile_id");
+
+                b.Property<string>("Checksum")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("checksum");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("PlanId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_id");
+
+                b.Property<string>("PlanVersion")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("plan_version");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CenterProfileId", "PlanId", "PlanVersion", "Id");
+
+                b.ToTable("sort_plan_status_events");
+            });
+
         modelBuilder.Entity("CenterRuntime.Postgres.XrayOperationEntity", b =>
             {
                 b.Property<string>("OperationId")
@@ -464,6 +1350,122 @@ partial class CenterRuntimeDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("LineId", "TransitId");
 
                 b.ToTable("xray_operations");
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.CenterProfilePortEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.CenterProfileEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CenterProfileId", "TopologyDigest")
+                    .HasPrincipalKey("CenterProfileId", "TopologyDigest")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalCausalInboxEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalCausalOutboxEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalControlEpisodeEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalEventHistoryEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalOperationEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalOperationEventEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalOperationEntity", null)
+                    .WithMany()
+                    .HasForeignKey("OperationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalPhysicalEffectEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.PostalRecognitionHistoryEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.PostalSortCaseEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PostalSortCaseId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.CenterProfileEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CenterProfileId", "TopologyDigest")
+                    .HasPrincipalKey("CenterProfileId", "TopologyDigest")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanEntryEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.SortPlanEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CenterProfileId", "PlanId", "PlanVersion")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("CenterRuntime.Postgres.CenterProfilePortEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CenterProfileId", "TopologyDigest", "PhysicalPort")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CenterRuntime.Postgres.SortPlanStatusEventEntity", b =>
+            {
+                b.HasOne("CenterRuntime.Postgres.SortPlanEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CenterProfileId", "PlanId", "PlanVersion")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

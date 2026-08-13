@@ -1,6 +1,6 @@
 # Architecture ADR Closure
 
-Date: 2026-08-10
+Date: 2026-08-12
 
 This register closes every decision inherited from the frozen predecessor and
 the multi-centre and simulation decisions made for the successor. The
@@ -70,8 +70,10 @@ decisions rather than copied predecessor ADRs.
 | [ADR 0041](adrs/0041-use-go-for-non-production-simulators.md) | Accepted | Allows pinned Go only for non-production simulator peers and tools while product code and public contracts remain on .NET. |
 | [ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md) | Accepted | Coordinates the main conveyor and x-ray black box through fenced Modbus/serial ownership while keeping controller operations separate from physical position truth. |
 | [ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md) | Accepted | Selects PostgreSQL state-plus-history storage, transactional transitions, advisory lease and fencing, inbox/outbox, and explicit physical-effect recovery for Slice 4. |
+| [ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md) | Accepted | Separates postal recognition, controller progress, and physical truth; linearizes restriction races in the line mailbox; and correlates Postal TCP operations with Modbus v3 readback. |
+| [ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md) | Accepted | Makes canonical local sort plans append-only PostgreSQL deployment inputs with pinned provenance and dispatch-time revalidation, while leaving SQ-005 exchange out of scope. |
 
-All ADRs from 0001 through 0043 are closed and accepted. The partial
+All ADRs from 0001 through 0045 are closed and accepted. The partial
 supersessions above leave every other clause of ADRs 0015, 0019, 0024, 0034,
 0035, and 0037 in force.
 
@@ -111,9 +113,9 @@ operator-owned data. A missing input has an accepted safe behaviour:
 - no current conversion rate: value-dependent clearance remains unresolved;
 - no government-feed capability: no connection is attempted, and any policy
   that requires it prevents automatic release;
-- no postal-sorter adapter or recognised destination: the item takes a postal
-  exception or controlled handoff; controller absence never becomes a route
-  confirmation;
+- no published, unexpired local sort plan or recognised destination: the item
+  takes the reviewed centre-profile exception port; controller absence or
+  acceptance never becomes a route confirmation;
 - no current, unambiguous EDI enrichment when policy requires it: automatic
   release is prohibited and the item takes data resolution or another safe
   exception path;

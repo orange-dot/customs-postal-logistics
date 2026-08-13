@@ -18,6 +18,8 @@
     <ProjectReference Include="..\LineHandling.Runtime\LineHandling.Runtime.csproj" />
     <ProjectReference Include="..\Shared.Contracts\Shared.Contracts.csproj" />
     <ProjectReference Include="..\Xray.Runtime\Xray.Runtime.csproj" />
+    <ProjectReference Include="..\PostalSorting.Contracts\PostalSorting.Contracts.csproj" />
+    <ProjectReference Include="..\PostalSorting.Runtime\PostalSorting.Runtime.csproj" />
   </ItemGroup>
 
 </Project>

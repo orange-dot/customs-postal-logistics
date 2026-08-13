@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/PostalSorting.Contracts/PostalSorting.Contracts.csproj" />
+    <ProjectReference Include="../../src/PostalSorting.Runtime/PostalSorting.Runtime.csproj" />
+    <ProjectReference Include="../../src/Shared.Contracts/Shared.Contracts.csproj" />
+  </ItemGroup>
+</Project>

@@ -40,10 +40,20 @@ func run() error {
 	environment := flag.String("environment", "simulation", "must be simulation")
 	lane := flag.String("lane", "deterministic", "evidence lane label")
 	integratedV2 := flag.Bool("integrated-v2", false, "serve the explicit integrated line v2 profile")
+	integratedV3 := flag.Bool("integrated-v3", false, "serve the explicit integrated postal line v3 profile")
 	flag.Parse()
 
 	if *environment != "simulation" {
 		return fmt.Errorf("environment %q rejected: simulator is non-production only", *environment)
+	}
+	if *integratedV2 && *integratedV3 {
+		return fmt.Errorf("integrated v2 and v3 modes are mutually exclusive")
+	}
+	if *integratedV3 {
+		if *profilePath == "" || *runID == "" {
+			return fmt.Errorf("profile and run-id are required for integrated v3")
+		}
+		return runIntegratedV3(*profilePath, *runID, *modbusAddress, *controlAddress)
 	}
 	if *integratedV2 {
 		if *profilePath == "" || *runID == "" {

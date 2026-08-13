@@ -16,6 +16,13 @@ public static class PostgresRegistration
         services.AddSingleton<TransitionStore>();
         services.AddSingleton<InboxStore>();
         services.AddSingleton<ProcessHistoryStore>();
+        services.AddSingleton<SortPlanStore>();
+        services.AddSingleton<PostalSortCaseStore>();
+        services.AddSingleton<PostalMailboxStore>();
+        services.AddSingleton<PostalOperationStore>();
+        services.AddSingleton<PostalAuthorizationStore>();
+        services.AddSingleton<PostalRestrictionStore>();
+        services.AddSingleton<PostalEvidenceStore>();
         return services;
     }
 }

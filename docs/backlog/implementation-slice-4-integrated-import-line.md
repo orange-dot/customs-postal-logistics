@@ -1,6 +1,6 @@
 # Implementation Slice 4 — Integrated Import Line
 
-Status: Gates C, S, R1, R2, R3, R4, and R5 implemented; Gate A is the canonical acceptance gate (2026-08-11)
+Status: Complete — Gates C, S, R1–R5, and repaired execution-backed Gate A closed (2026-08-12)
 
 This slice implements [ADR 0042](../adrs/0042-coordinate-main-line-and-xray-ownership.md)
 and [ADR 0043](../adrs/0043-use-postgresql-transactional-runtime-state.md)
@@ -127,6 +127,15 @@ python3 scripts/run_slice.py --slice 4
 standalone `SIM-014`/`SIM-015` prerequisite evidence, then runs deterministic
 virtual variants and a Compose profile with PostgreSQL, the migrator, real
 Center Runtime, and all protocol peers.
+
+Gate A is closed only by its repaired evidence path. The virtual lane executes
+the pure core through a test-only transactional port, while the Compose lane
+reads its final projection from PostgreSQL state and history. Scenario
+`expectedProjection` values are post-execution oracles and no expected
+invariant is copied into a passing verdict. A prerequisite manifest must be
+`pass`; `partial` and older declarative bundles are rejected. Manifests record
+Git commit, dirty state, stable source-tree digest, prerequisite digest, and
+profile, schema, image, and toolchain provenance.
 
 The required base scenarios are:
 

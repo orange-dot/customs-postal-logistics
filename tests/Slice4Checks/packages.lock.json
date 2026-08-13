@@ -63,6 +63,9 @@
           "LineHandling.Contracts": "[1.0.0, )",
           "LineHandling.Modbus": "[1.0.0, )",
           "LineHandling.Runtime": "[1.0.0, )",
+          "PostalSorting.Contracts": "[1.0.0, )",
+          "PostalSorting.Runtime": "[1.0.0, )",
+          "PostalSorting.Tcp": "[1.0.0, )",
           "Xray.Contracts": "[1.0.0, )",
           "Xray.MatrixTcp": "[1.0.0, )",
           "Xray.Runtime": "[1.0.0, )",
@@ -74,6 +77,8 @@
         "dependencies": {
           "LineHandling.Runtime": "[1.0.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0-preview.6, )",
+          "PostalSorting.Contracts": "[1.0.0, )",
+          "PostalSorting.Runtime": "[1.0.0, )",
           "Shared.Contracts": "[1.0.0, )",
           "Xray.Runtime": "[1.0.0, )"
         }
@@ -95,6 +100,26 @@
         "type": "Project",
         "dependencies": {
           "LineHandling.Contracts": "[1.0.0, )"
+        }
+      },
+      "postalsorting.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Shared.Contracts": "[1.0.0, )"
+        }
+      },
+      "postalsorting.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "PostalSorting.Contracts": "[1.0.0, )",
+          "Shared.Contracts": "[1.0.0, )"
+        }
+      },
+      "postalsorting.tcp": {
+        "type": "Project",
+        "dependencies": {
+          "PostalSorting.Contracts": "[1.0.0, )",
+          "PostalSorting.Runtime": "[1.0.0, )"
         }
       },
       "shared.contracts": {
