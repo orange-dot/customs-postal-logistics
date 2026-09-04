@@ -3,9 +3,9 @@
   "centerProfileId": "synthetic-center-v3",
   "topologyDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "planId": "local-primary",
-  "planVersion": "2026.08",
-  "effectiveFrom": "2026-08-01T00:00:00.0000000Z",
-  "expiresAt": "2026-09-01T00:00:00.0000000Z",
+  "planVersion": "2026.09",
+  "effectiveFrom": "2026-01-01T00:00:00.0000000Z",
+  "expiresAt": "2036-09-01T00:00:00.0000000Z",
   "entries": [
     {
       "routingCode": "RS-BG",

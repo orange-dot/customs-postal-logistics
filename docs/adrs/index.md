@@ -1,8 +1,8 @@
 # Architecture Decision Records
 
 All inherited Slice 1 decisions and the successor multi-centre, simulation,
-integrated-line, and postal-sorting expansions are closed. ADR 0001 through ADR 0045 are
-`Accepted`. Accepted means
+integrated-line, postal-sorting, and governed-configuration expansions are
+closed. ADR 0001 through ADR 0046 are `Accepted`. Accepted means
 a decision is binding for implementation; it does not mean implementation is
 complete.
 
@@ -53,6 +53,7 @@ complete.
 43. [ADR 0043](0043-use-postgresql-transactional-runtime-state.md) — Use PostgreSQL transactional runtime state.
 44. [ADR 0044](0044-correlate-postal-controller-and-plant-handoff.md) — Correlate postal controller and plant handoff.
 45. [ADR 0045](0045-deploy-local-sort-plans-through-the-migrator.md) — Deploy local sort plans through the migrator.
+46. [ADR 0046](0046-govern-configuration-as-versioned-operational-releases.md) — Govern configuration as versioned operational releases.
 
 ## Partial supersession
 
@@ -73,6 +74,10 @@ complete.
 - ADR 0041 supersedes only ADR 0003's repository-wide language implication for
   non-production simulator peers. Product code and public product contracts
   remain on the pinned .NET toolchain.
+- ADR 0046 extends the existing policy-pack, typed-topology, centre-profile,
+  network-package, scenario, and local sort-plan decisions with one governed
+  cross-artifact release lifecycle. It does not supersede ADR 0019's bounded
+  vocabulary or introduce a general-purpose workflow engine.
 
 ## Status rules
 

@@ -41,7 +41,7 @@ internal static class PostalPostgresChecks
         Check(conflict.Disposition == SortPlanImportDisposition.Conflict, "same plan key with another checksum must conflict");
         var overlapJson = canonical.CanonicalJson
             .Replace("\"planId\":\"local-primary\"", "\"planId\":\"local-overlap\"", StringComparison.Ordinal)
-            .Replace("\"planVersion\":\"2026.08\"", "\"planVersion\":\"2026.08-overlap\"", StringComparison.Ordinal);
+            .Replace("\"planVersion\":\"2026.09\"", "\"planVersion\":\"2026.09-overlap\"", StringComparison.Ordinal);
         var overlap = await plans.ImportAsync(
             SortPlanCanonicalizer.ParseAndCanonicalize(System.Text.Encoding.UTF8.GetBytes(overlapJson)),
             reviewed,
@@ -265,7 +265,7 @@ internal static class PostalPostgresChecks
                     (center_profile_id, topology_digest, plan_id, plan_version, routing_code, logical_destination, physical_port)
                 VALUES
                     ('synthetic-center-v3', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-                     'local-primary', '2026.08', 'INVALID-PORT', 'invalid', 99);
+                     'local-primary', '2026.09', 'INVALID-PORT', 'invalid', 99);
                 """, cancellationToken);
             throw new InvalidOperationException("database accepted an unreviewed sort-plan port");
         }

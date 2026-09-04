@@ -20,8 +20,8 @@ SLICE_2_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-2-xray.md"
 SLICE_4_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-4-integrated-import-line.md"
 SLICE_5_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-5-postal-sorting.md"
 SIMULATOR_QUEUE = ROOT / "docs" / "backlog" / "simulator-capability-queue.md"
-ACCEPTED_ADR_NUMBERS = tuple(range(1, 46))
-SIMULATION_ADR_NUMBERS = tuple(range(33, 46))
+ACCEPTED_ADR_NUMBERS = tuple(range(1, 47))
+SIMULATION_ADR_NUMBERS = tuple(range(33, 47))
 LINK_PATTERN = re.compile(r"\[[^]]*\]\(([^)]+)\)")
 ADR_FILE_PATTERN = re.compile(r"^(?P<number>\d{4})-.+\.md$")
 ADR_HEADING_PATTERN = re.compile(
@@ -55,6 +55,8 @@ def validate_manifest(errors: list[str]) -> None:
 
 def validate_links(errors: list[str]) -> None:
     for document in ROOT.rglob("*.md"):
+        if document.relative_to(ROOT).parts[0] == "artifacts":
+            continue
         text = document.read_text(encoding="utf-8")
         for target in LINK_PATTERN.findall(text):
             if target.startswith(("http://", "https://", "#")):

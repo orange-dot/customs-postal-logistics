@@ -159,7 +159,7 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
     }
 
     public async Task<bool> SeedReleasedHandoffAsync(
-        ReleasedHandoffSeedRequest request,
+        TransitState transit,
         CancellationToken cancellationToken)
     {
         if (!_profile.PostalSortingEnabled || !_leaseOwned)
@@ -167,7 +167,7 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
             return false;
         }
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await _mailbox.Writer.WriteAsync(new ReleasedHandoffSeedRequested(request, completion), cancellationToken)
+        await _mailbox.Writer.WriteAsync(new ReleasedHandoffSeedRequested(transit, completion), cancellationToken)
             .ConfigureAwait(false);
         return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -315,8 +315,8 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
                     }
                     completion.TrySetResult(authorization);
                     break;
-                case ReleasedHandoffSeedRequested(var request, var completion):
-                    completion.TrySetResult(await ApplyReleasedHandoffSeedAsync(request, cancellationToken)
+                case ReleasedHandoffSeedRequested(var transit, var completion):
+                    completion.TrySetResult(await ApplyReleasedHandoffSeedAsync(transit, cancellationToken)
                         .ConfigureAwait(false));
                     break;
                 case PostalAdmissionRequested(var request, var completion):
@@ -746,32 +746,11 @@ public sealed class IntegratedCenterRuntimeWorker : BackgroundService
     }
 
     private async Task<bool> ApplyReleasedHandoffSeedAsync(
-        ReleasedHandoffSeedRequest request,
+        TransitState transit,
         CancellationToken cancellationToken)
     {
         if (State.Mode != LineOperationalMode.Operational ||
-            State.Transits.ContainsKey(new TransitId(request.TransitId)))
-        {
-            return false;
-        }
-        TransitState transit;
-        try
-        {
-            transit = new TransitState(
-                new TransitId(request.TransitId),
-                new HandlingCaseId(request.HandlingCaseId),
-                new PostalItemIdentifier(request.PostalScheme, request.PostalValue),
-                TransitRoute.ImportContinuation,
-                "dp2",
-                XrayOwnershipPhase.MainLineReturned,
-                UpstreamDepartureConfirmed: true,
-                XrayHandoffRecorded: true,
-                XrayReturnReady: true,
-                CustomsDisposition.ReleaseReady,
-                CustomsEpisode: 1,
-                PhysicalOutcome.None);
-        }
-        catch (ArgumentException)
+            State.Transits.ContainsKey(transit.TransitId))
         {
             return false;
         }
@@ -1410,7 +1389,7 @@ internal sealed record PostalAuthorizationRequested(
     TaskCompletionSource<PostalAuthorizationResult> Completion);
 
 internal sealed record ReleasedHandoffSeedRequested(
-    ReleasedHandoffSeedRequest Request,
+    TransitState Transit,
     TaskCompletionSource<bool> Completion);
 
 internal sealed record PostalAdmissionRequested(

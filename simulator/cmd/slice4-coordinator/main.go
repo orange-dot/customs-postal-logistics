@@ -19,11 +19,12 @@ const (
 )
 
 type config struct {
-	center      string
-	plant       string
-	customs     string
-	environment string
-	timeout     time.Duration
+	center       string
+	plant        string
+	customs      string
+	controlToken string
+	environment  string
+	timeout      time.Duration
 }
 
 type centerState struct {
@@ -73,16 +74,21 @@ func run() error {
 	if cfg.environment != "simulation" {
 		return errors.New("Slice 4 coordinator is non-production only")
 	}
+	cfg.controlToken = os.Getenv("CPL_SIMULATION_CONTROL_TOKEN")
+	if cfg.controlToken == "" {
+		return errors.New("CPL_SIMULATION_CONTROL_TOKEN is required")
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.timeout)
 	defer cancel()
 	client := &http.Client{Timeout: 2 * time.Second}
-	if _, err := waitState(ctx, client, cfg.center, func(state centerState) bool {
+	centerClient := authenticatedClient(cfg.controlToken, 2*time.Second)
+	if _, err := waitState(ctx, centerClient, cfg.center, func(state centerState) bool {
 		return state.AggregateRevision >= 0
 	}); err != nil {
 		return fmt.Errorf("Center Runtime did not expose state: %w", err)
 	}
-	if err := post(client, cfg.center+"/simulation/v2/transits", map[string]any{
+	if err := post(centerClient, cfg.center+"/simulation/v2/transits", map[string]any{
 		"transitId": transitID, "handlingCaseId": nil,
 		"postalScheme": "synthetic-hash64", "postalValue": "0000000000000016",
 		"location": "dp1", "route": "import",
@@ -97,7 +103,7 @@ func run() error {
 	if err := setSnapshot(client, cfg.plant, initial); err != nil {
 		return err
 	}
-	if _, err := waitTransit(ctx, client, cfg.center, func(transit transitState) bool {
+	if _, err := waitTransit(ctx, centerClient, cfg.center, func(transit transitState) bool {
 		return transit.HandlingCaseID == handlingCaseID &&
 			transit.XrayOwnership == "HandoffToXrayPending"
 	}); err != nil {
@@ -109,7 +115,7 @@ func run() error {
 	if err := setSnapshot(client, cfg.plant, initial); err != nil {
 		return err
 	}
-	if _, err := waitTransit(ctx, client, cfg.center, func(transit transitState) bool {
+	if _, err := waitTransit(ctx, centerClient, cfg.center, func(transit transitState) bool {
 		return transit.XrayOwnership == "XrayOperationActive" ||
 			transit.XrayOwnership == "HandbackPending"
 	}); err != nil {
@@ -123,7 +129,7 @@ func run() error {
 	if err := postCustomsRelease(client, cfg.customs); err != nil {
 		return err
 	}
-	if _, err := waitTransit(ctx, client, cfg.center, func(transit transitState) bool {
+	if _, err := waitTransit(ctx, centerClient, cfg.center, func(transit transitState) bool {
 		return transit.XrayOwnership == "HandbackPending" &&
 			transit.CustomsDisposition == "ReleaseReady"
 	}); err != nil {
@@ -135,7 +141,7 @@ func run() error {
 	if err := setSnapshot(client, cfg.plant, initial); err != nil {
 		return err
 	}
-	if _, err := waitTransit(ctx, client, cfg.center, func(transit transitState) bool {
+	if _, err := waitTransit(ctx, centerClient, cfg.center, func(transit transitState) bool {
 		return transit.XrayOwnership == "MainLineReturned"
 	}); err != nil {
 		return fmt.Errorf("independent downstream observation was not applied: %w", err)
@@ -147,14 +153,14 @@ func run() error {
 	if err := setSnapshot(client, cfg.plant, initial); err != nil {
 		return err
 	}
-	state, err := waitTransit(ctx, client, cfg.center, func(transit transitState) bool {
+	state, err := waitTransit(ctx, centerClient, cfg.center, func(transit transitState) bool {
 		return transit.PhysicalOutcome == "ReleasedHandoffConfirmed"
 	})
 	if err != nil {
 		return fmt.Errorf("release was not physically confirmed: %w", err)
 	}
 
-	if err := post(client, cfg.center+"/simulation/v2/transits", map[string]any{
+	if err := post(centerClient, cfg.center+"/simulation/v2/transits", map[string]any{
 		"transitId": transitID, "handlingCaseId": nil,
 		"postalScheme": "synthetic-hash64", "postalValue": "0000000000000016",
 		"location": "dp1", "route": "import",
@@ -172,6 +178,27 @@ func run() error {
 	}
 	fmt.Println("Slice 4 Compose scenario reached one physically confirmed release through the real host.")
 	return nil
+}
+
+type bearerTransport struct {
+	token string
+	base  http.RoundTripper
+}
+
+func (transport bearerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	clone := request.Clone(request.Context())
+	clone.Header.Set("Authorization", "Bearer "+transport.token)
+	return transport.base.RoundTrip(clone)
+}
+
+func authenticatedClient(token string, timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: bearerTransport{token: token, base: http.DefaultTransport},
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 func postCustomsRelease(client *http.Client, base string) error {

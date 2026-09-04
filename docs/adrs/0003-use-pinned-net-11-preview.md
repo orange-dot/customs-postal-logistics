@@ -11,7 +11,7 @@ and runtime behaviour can still change.
 ## Decision
 
 The greenfield repository targets `net11.0`, sets `LangVersion` to `preview`,
-and pins the locally verified .NET 11 Preview 6 SDK in `global.json`. This
+and pins the locally verified .NET 11 Preview 7 SDK in `global.json`. This
 applies on `main`; a separate preview branch would add no protection to a new
 repository whose domain model intentionally depends on the feature.
 
@@ -34,4 +34,3 @@ Official references:
 The core can use compiler-checked closed alternatives now. Builds are tied to a
 specific prerelease toolchain, and upgrade checks are part of normal repository
 maintenance.
-

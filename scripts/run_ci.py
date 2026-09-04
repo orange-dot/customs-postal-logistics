@@ -17,8 +17,9 @@ from source_provenance import git_commit, is_dirty, source_tree_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMULATOR = ROOT / "simulator"
-DOTNET_VERSION = "11.0.100-preview.6.26359.118"
-GO_VERSION = "go1.26.5"
+DOTNET_VERSION = "11.0.100-preview.7.26381.103"
+GO_VERSION = "go1.26.8"
+GOVULNCHECK_VERSION = "v1.7.0"
 
 
 class CiFailure(RuntimeError):
@@ -85,6 +86,14 @@ def main() -> int:
             ("fixture-safety", [sys.executable, "scripts/check_public_safety.py"], ROOT),
             ("contract-drift", [sys.executable, "scripts/check_contract_drift.py"], ROOT),
             ("locked-restore", ["dotnet", "restore", "CustomsPostalLogistics.sln", "--locked-mode"], ROOT),
+            (
+                "nuget-vulnerabilities",
+                [
+                    "dotnet", "package", "list", "--project", "CustomsPostalLogistics.sln",
+                    "--vulnerable", "--include-transitive", "--no-restore", "--format", "json",
+                ],
+                ROOT,
+            ),
             ("build", ["dotnet", "build", "CustomsPostalLogistics.sln", "-m:1", "--no-restore"], ROOT),
             (
                 "ef-pending-model",
@@ -118,11 +127,25 @@ def main() -> int:
             ("go-test", [go, "test", "./..."], SIMULATOR),
             ("go-race", [go, "test", "-race", "./..."], SIMULATOR),
             ("go-vet", [go, "vet", "./..."], SIMULATOR),
+            (
+                "govulncheck",
+                [
+                    go,
+                    "run",
+                    f"golang.org/x/vuln/cmd/govulncheck@{GOVULNCHECK_VERSION}",
+                    "-show",
+                    "verbose",
+                    "./...",
+                ],
+                SIMULATOR,
+            ),
         ]
         for name, command, directory in checks:
             log = run(name, command, directory, environment, log_dir, commands)
             if name == "gofmt" and log.read_text(encoding="utf-8").strip():
                 raise CiFailure("Go sources are not gofmt-clean")
+            if name == "nuget-vulnerabilities":
+                reject_nuget_vulnerabilities(log)
 
         expect_host_rejection(
             "production-isolation",
@@ -194,6 +217,35 @@ def require_tool(name: str) -> str:
     if path is None:
         raise CiFailure(f"required tool is not available: {name}")
     return path
+
+
+def reject_nuget_vulnerabilities(log: Path) -> None:
+    try:
+        result = json.loads(log.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise CiFailure(f"NuGet vulnerability output is not valid JSON: {error}") from error
+
+    problems = result.get("problems", [])
+    if problems:
+        raise CiFailure(f"NuGet vulnerability audit reported problems: {problems}")
+
+    vulnerable_packages: list[str] = []
+
+    def collect(value: object) -> None:
+        if isinstance(value, dict):
+            vulnerabilities = value.get("vulnerabilities")
+            if isinstance(vulnerabilities, list) and vulnerabilities:
+                vulnerable_packages.append(str(value.get("id", "unknown-package")))
+            for nested in value.values():
+                collect(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                collect(nested)
+
+    collect(result.get("projects", []))
+    if vulnerable_packages:
+        packages = ", ".join(sorted(set(vulnerable_packages)))
+        raise CiFailure(f"NuGet vulnerability audit found vulnerable packages: {packages}")
 
 
 def run(

@@ -1,6 +1,7 @@
 package peerhttp
 
 import (
+	"container/list"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,14 +13,19 @@ import (
 
 var ErrRequestConflict = errors.New("request identity reused with different canonical content")
 
+const DefaultLedgerCapacity = 4096
+
 type ledgerEntry[T any] struct {
-	hash  string
-	value T
+	hash    string
+	value   T
+	element *list.Element
 }
 
 type Ledger[T any] struct {
-	mu      sync.Mutex
-	entries map[string]ledgerEntry[T]
+	mu       sync.Mutex
+	entries  map[string]*ledgerEntry[T]
+	order    list.List
+	capacity int
 }
 
 func (ledger *Ledger[T]) Remember(requestID string, request any, create func(string) T) (T, bool, error) {
@@ -36,17 +42,35 @@ func (ledger *Ledger[T]) Remember(requestID string, request any, create func(str
 	digest := sha256.Sum256(payload)
 	hash := hex.EncodeToString(digest[:])
 	if ledger.entries == nil {
-		ledger.entries = make(map[string]ledgerEntry[T])
+		ledger.entries = make(map[string]*ledgerEntry[T])
+	}
+	if ledger.capacity <= 0 {
+		ledger.capacity = DefaultLedgerCapacity
 	}
 	if existing, ok := ledger.entries[requestID]; ok {
 		if existing.hash != hash {
 			return zero, false, ErrRequestConflict
 		}
+		ledger.order.MoveToBack(existing.element)
 		return existing.value, true, nil
 	}
+	if len(ledger.entries) >= ledger.capacity {
+		oldest := ledger.order.Front()
+		if oldest != nil {
+			delete(ledger.entries, oldest.Value.(string))
+			ledger.order.Remove(oldest)
+		}
+	}
 	value := create(hash)
-	ledger.entries[requestID] = ledgerEntry[T]{hash: hash, value: value}
+	element := ledger.order.PushBack(requestID)
+	ledger.entries[requestID] = &ledgerEntry[T]{hash: hash, value: value, element: element}
 	return value, false, nil
+}
+
+func (ledger *Ledger[T]) Len() int {
+	ledger.mu.Lock()
+	defer ledger.mu.Unlock()
+	return len(ledger.entries)
 }
 
 func DecodeJSON(response http.ResponseWriter, request *http.Request, destination any) error {

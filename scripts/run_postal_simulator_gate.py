@@ -45,7 +45,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument(
         "--go",
         default=os.environ.get("SIMULATOR_GO") or shutil.which("go"),
-        help="path to pinned Go 1.26.5; Podman supplies it when omitted",
+        help="path to pinned Go 1.26.8; Podman supplies it when omitted",
     )
     parser.add_argument("--skip-image", action="store_true", help="skip container image build and produce partial evidence")
     args = parser.parse_args(arguments)
@@ -217,8 +217,8 @@ def validate_profiles(postal: dict[str, Any], line: dict[str, Any]) -> None:
 def run_foundation_checks(go: str, environment: dict[str, str], gate_dir: Path) -> None:
     version_log = gate_dir / "logs/go-version.log"
     run_command([go, "env", "GOVERSION"], SIMULATOR, environment, version_log)
-    if version_log.read_text(encoding="utf-8").strip() != "go1.26.5":
-        raise GateFailure("Postal simulator gate requires Go 1.26.5")
+    if version_log.read_text(encoding="utf-8").strip() != "go1.26.8":
+        raise GateFailure("Postal simulator gate requires Go 1.26.8")
     gofmt = str(Path(go).with_name("gofmt"))
     format_log = gate_dir / "logs/gofmt.log"
     run_command(
@@ -452,7 +452,7 @@ def resolve_go_toolchain(requested: str | None) -> tuple[str, tempfile.Temporary
     result = subprocess.run(
         [
             "podman", "run", "--rm", "-v", f"{destination}:/out:z",
-            "docker.io/library/golang:1.26.5-alpine", "sh", "-c", "cp -a /usr/local/go/. /out/",
+            "docker.io/library/golang:1.26.8-alpine@sha256:ce864e7223ac17b1775e6fd0b4c0db580c2eb50e7953a427916379e4b92a1628", "sh", "-c", "cp -a /usr/local/go/. /out/",
         ],
         cwd=ROOT,
         text=True,
@@ -462,7 +462,7 @@ def resolve_go_toolchain(requested: str | None) -> tuple[str, tempfile.Temporary
     )
     if result.returncode != 0:
         temporary.cleanup()
-        raise GateFailure(f"Podman could not provide Go 1.26.5:\n{result.stdout}")
+        raise GateFailure(f"Podman could not provide Go 1.26.8:\n{result.stdout}")
     return str(destination / "bin/go"), temporary
 
 

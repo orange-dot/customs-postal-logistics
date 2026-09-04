@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace Slice1Acceptance;
@@ -12,6 +13,8 @@ internal static class DockerAcceptanceRunner
         CancellationToken cancellationToken)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        var controlToken = Environment.GetEnvironmentVariable("CPL_SIMULATION_CONTROL_TOKEN")
+            ?? throw new InvalidOperationException("CPL_SIMULATION_CONTROL_TOKEN is required in Docker mode.");
         var timeline = new ComponentTimelineWriter(
             arguments.RunId,
             "scenario-coordinator",
@@ -33,7 +36,13 @@ internal static class DockerAcceptanceRunner
                 payload: new Dictionary<string, object?> { ["kind"] = action.Kind, ["atMs"] = action.AtMs });
             if (action.Kind == "submit_movement")
             {
-                await SubmitMovementAsync(client, arguments.CenterUrl!, action, timeline, cancellationToken).ConfigureAwait(false);
+                await SubmitMovementAsync(
+                    client,
+                    arguments.CenterUrl!,
+                    controlToken,
+                    action,
+                    timeline,
+                    cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -69,6 +78,7 @@ internal static class DockerAcceptanceRunner
     private static async Task SubmitMovementAsync(
         HttpClient client,
         string centerUrl,
+        string controlToken,
         SliceAction action,
         ComponentTimelineWriter timeline,
         CancellationToken cancellationToken)
@@ -76,10 +86,14 @@ internal static class DockerAcceptanceRunner
         var movement = action.Movement ?? throw new InvalidDataException("submit_movement requires movement");
         for (var attempt = 0; attempt < 20; attempt++)
         {
-            using var response = await client.PostAsJsonAsync(
-                $"{centerUrl}/simulation/v1/movements",
-                movement,
-                cancellationToken).ConfigureAwait(false);
+            using var message = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"{centerUrl}/simulation/v1/movements")
+            {
+                Content = JsonContent.Create(movement),
+            };
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", controlToken);
+            using var response = await client.SendAsync(message, cancellationToken).ConfigureAwait(false);
             var status = response.StatusCode switch
             {
                 HttpStatusCode.Accepted => "queued",

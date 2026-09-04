@@ -117,8 +117,8 @@ def run_foundation_checks(
 ) -> None:
     version_log = gate_dir / "logs" / "go-version.log"
     run_command([go, "env", "GOVERSION"], SIMULATOR, environment, version_log)
-    if version_log.read_text(encoding="utf-8").strip() != "go1.26.5":
-        raise GateFailure("simulator gate requires the pinned Go 1.26.5 toolchain")
+    if version_log.read_text(encoding="utf-8").strip() != "go1.26.8":
+        raise GateFailure("simulator gate requires the pinned Go 1.26.8 toolchain")
 
     commands = [
         ([sys.executable, "scripts/validate_docs.py"], ROOT),

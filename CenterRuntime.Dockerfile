@@ -1,4 +1,6 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100-preview.6 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100-preview.7-alpine3.24@sha256:186cbf87f5b66f2e4ff937b6a3cd420b005356e940eacd5c420fc30308c49c46 AS build
+
+RUN apk add --no-cache --upgrade libcrypto3=3.5.8-r0 libssl3=3.5.8-r0
 
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props global.json CustomsPostalLogistics.sln ./
@@ -28,7 +30,9 @@ RUN dotnet publish src/CenterRuntime.Host/CenterRuntime.Host.csproj \
     && dotnet publish tests/PostgresIntegrationChecks/PostgresIntegrationChecks.csproj \
       --configuration Release --output /out/postgres-check --no-self-contained
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-preview.6
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-preview.7-alpine3.24@sha256:994a3d79e5e49277adb008b6272a3b90dd2b7c2e9709e62c9d70738df3bbcc06
+
+RUN apk add --no-cache --upgrade libcrypto3=3.5.8-r0 libssl3=3.5.8-r0
 
 WORKDIR /app
 COPY --from=build /out/center/ /app/center/

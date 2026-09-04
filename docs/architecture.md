@@ -1,6 +1,6 @@
 # Architecture Baseline
 
-Status: Accepted baseline (2026-08-12)
+Status: Accepted baseline (2026-08-15)
 
 ## System boundary
 
@@ -70,6 +70,63 @@ The diagram is logical, not a site layout. A `CenterProfile` maps typed nodes
 and named destinations to supported local equipment. Import is the first
 sorting implementation slice; the model also supports domestic and inter-centre
 ingress without giving those flows customs semantics they do not have.
+
+## Governed configuration
+
+The product separates a stable execution vocabulary from operator- and
+site-specific operational choices. Configuration is delivered through the
+governed supply chain defined in
+[Configuration-driven integration](configuration-driven-integration.md) and
+[ADR 0046](adrs/0046-govern-configuration-as-versioned-operational-releases.md).
+
+```mermaid
+flowchart LR
+    S[Normative, operator, site and equipment inputs]
+    A[Typed artifact authoring and review]
+    V[Validation, simulation and behavioural diff]
+    P[Authenticated approval and publication]
+    R[Immutable Operational Configuration Release]
+    C[Autonomous Center Runtime]
+    I[Semantic intent]
+    E[Equipment adapter and plant]
+    F[Physical confirmation and audit]
+
+    S --> A
+    A --> V
+    V --> P
+    P --> R
+    R -. local verification, staging and activation .-> C
+    C --> I
+    I --> E
+    E --> F
+    C --> F
+```
+
+An `OperationalConfigurationRelease` is a data-only manifest over exact,
+immutable mapping, policy, `CenterProfile`, plan, topology, contract, trust,
+and approval versions. Those artifacts retain distinct owners; they are not a
+deep-merge hierarchy in which a local value silently overrides a normative or
+operator rule. Every required reference and safe destination must resolve
+before activation, and incompatible, ambiguous, incomplete, expired, or
+unverified input makes the affected positive flow unready.
+
+Centres independently verify, stage, and atomically activate a complete
+release. They do not synchronously consult the publication service when making
+an item or actuator decision. A control episode or route intent pins the exact
+release and artifact versions it used. The protected decision before an
+irreversible physical effect revalidates relevant status, validity, topology,
+plan, ownership, and active restrictions.
+
+Configuration can select only code-defined capabilities and typed workflow
+primitives. It cannot introduce scripts, new topology or lifecycle kinds,
+authority, direct state mutation, a substitute for physical confirmation, or a
+way around equipment safety. A candidate may be evaluated in non-actuating
+shadow mode, but shadow output is neither authority nor physical evidence.
+
+Correction and rollback are new releases in append-only history. Revocation
+prevents new positive effects in its scope and moves unresolved work to a safe
+exception or reconciliation path; it cannot rewrite a completed decision or
+physical movement.
 
 ## Bounded concerns
 
@@ -226,12 +283,12 @@ is valid only inside its named run and can never satisfy a production release.
 
 ## Network availability
 
-Each network package has explicit effective and expiry times. A disconnected
-centre continues current valid flows and durably queues facts. After expiry it
-continues only flows explicitly authorised for last-known-good operation; flows
-requiring fresh authority or data take a safe exception path. Loss of Core
-quorum prevents new package publication but does not enter the local actuator
-path.
+Each network package and operational configuration release has explicit
+effective and expiry times. A disconnected centre continues current valid
+flows and durably queues facts. After expiry it continues only flows explicitly
+authorised for last-known-good operation; flows requiring fresh authority,
+data, or configuration take a safe exception path. Loss of Core quorum prevents
+new package publication but does not enter the local actuator path.
 
 Inter-centre transfer is dispatch- and manifest-oriented, at-least-once,
 idempotent, and ordered only within declared dispatch or journey scopes. Raw
@@ -339,6 +396,12 @@ wall-clock runs are labelled as interactive, protocol, load, or operational
 evidence. Every web-console action is recorded and exportable for headless
 replay.
 
+Configuration validation may run the same resolved scenario against an active
+release and a candidate release to produce a deterministic behavioural diff.
+That comparison reports changed requirements, routes, exceptions, blocked
+cases, requested effects, and invariant outcomes. A candidate or shadow result
+cannot become a production command or satisfy an authority requirement.
+
 Execution has three profiles: fast in-process simulation, one-centre Docker
 Compose integration, and multi-centre Kubernetes resilience/scale. A
 simulation profile and its trust domain are explicitly non-production;
@@ -360,7 +423,9 @@ developer loop.
 
 ADRs 0043 and 0045 select PostgreSQL with EF/Npgsql for Center Runtime state,
 history, and local sort-plan deployment; they deliberately do not select full
-event sourcing. No broker,
+event sourcing. ADR 0046 defines the cross-artifact configuration release and
+execution-provenance semantics but does not select its datastore, signing
+technology, authoring surface, or distribution protocol. No broker,
 distributed consensus implementation, cloud, future microservice split, or
 actor-per-item topology is selected by this baseline. Each still requires
 measured evidence and a separate ADR.

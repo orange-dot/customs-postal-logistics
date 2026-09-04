@@ -1,6 +1,6 @@
 {
   "vectorId": "sort-plan-v1-local-primary",
   "input": "contracts/postal/fixtures/local-sort-plan-v1.json",
-  "canonicalJson": "{\"schemaVersion\":1,\"centerProfileId\":\"synthetic-center-v3\",\"topologyDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"planId\":\"local-primary\",\"planVersion\":\"2026.08\",\"effectiveFrom\":\"2026-08-01T00:00:00.0000000Z\",\"expiresAt\":\"2026-09-01T00:00:00.0000000Z\",\"entries\":[{\"routingCode\":\"RS-BG\",\"logicalDestination\":\"belgrade\",\"physicalPort\":7},{\"routingCode\":\"RS-NS\",\"logicalDestination\":\"novi-sad\",\"physicalPort\":8}]}",
-  "checksum": "acaa9f3ef170ca825719f383108ba3dfbcade14fb8d102c9a9d7476173293413"
+  "canonicalJson": "{\"schemaVersion\":1,\"centerProfileId\":\"synthetic-center-v3\",\"topologyDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"planId\":\"local-primary\",\"planVersion\":\"2026.09\",\"effectiveFrom\":\"2026-01-01T00:00:00.0000000Z\",\"expiresAt\":\"2036-09-01T00:00:00.0000000Z\",\"entries\":[{\"routingCode\":\"RS-BG\",\"logicalDestination\":\"belgrade\",\"physicalPort\":7},{\"routingCode\":\"RS-NS\",\"logicalDestination\":\"novi-sad\",\"physicalPort\":8}]}",
+  "checksum": "af791ecfb65b7fc84c3981cf1062efdefb6eb7a29e362bacd1ede6d8ccaa5c9e"
 }

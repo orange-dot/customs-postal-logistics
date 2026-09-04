@@ -1,5 +1,7 @@
 using CenterRuntime.Postgres;
 using CustomsPostalLogistics.LineHandling.Modbus;
+using CustomsPostalLogistics.LineHandling.Runtime;
+using CustomsPostalLogistics.Shared.Contracts;
 using CustomsPostalLogistics.PostalSorting.Tcp;
 using CustomsPostalLogistics.Xray.MatrixTcp;
 using Microsoft.EntityFrameworkCore;
@@ -85,7 +87,9 @@ public static class IntegratedHost
             postal.Health.BusinessReady
                 ? Results.Ok(postal.Health)
                 : Results.Json(postal.Health, statusCode: 503));
-        app.MapPost("/simulation/v2/transits", async (
+        var simulation = app.MapGroup("/simulation")
+            .AddEndpointFilter(new SimulationControlEndpointFilter(profile.SimulationControlToken));
+        simulation.MapPost("/v2/transits", async (
             IntegratedTransitRequest request,
             IntegratedCenterRuntimeWorker worker,
             CancellationToken cancellationToken) =>
@@ -95,15 +99,19 @@ public static class IntegratedHost
         });
         if (profile.PostalSortingEnabled)
         {
-            app.MapPost("/simulation/v3/released-handoffs", async (
+            simulation.MapPost("/v3/released-handoffs", async (
                 ReleasedHandoffSeedRequest request,
                 IntegratedCenterRuntimeWorker worker,
                 CancellationToken cancellationToken) =>
             {
-                var accepted = await worker.SeedReleasedHandoffAsync(request, cancellationToken).ConfigureAwait(false);
+                if (!request.TryCreateTransit(out var transit))
+                {
+                    return Results.BadRequest(new { code = "invalid-released-handoff" });
+                }
+                var accepted = await worker.SeedReleasedHandoffAsync(transit, cancellationToken).ConfigureAwait(false);
                 return accepted ? Results.Accepted() : Results.Conflict();
             });
-            app.MapPost("/simulation/v3/postal/sorts", async (
+            simulation.MapPost("/v3/postal/sorts", async (
                 PostalSortExecutionRequest request,
                 PostalSortingCoordinator coordinator,
                 CancellationToken cancellationToken) =>
@@ -111,7 +119,7 @@ public static class IntegratedHost
                 var result = await coordinator.SortAsync(request, cancellationToken).ConfigureAwait(false);
                 return result.Accepted ? Results.Ok(result) : Results.Json(result, statusCode: 409);
             });
-            app.MapPost("/simulation/v3/postal/restrictions", async (
+            simulation.MapPost("/v3/postal/restrictions", async (
                 PostalRestrictionRequest request,
                 PostalSortingCoordinator coordinator,
                 CancellationToken cancellationToken) =>
@@ -123,7 +131,7 @@ public static class IntegratedHost
                     : Results.Json(result, statusCode: 409);
             });
         }
-        app.MapGet("/simulation/v2/state", (IntegratedCenterRuntimeWorker worker) =>
+        simulation.MapGet("/v2/state", (IntegratedCenterRuntimeWorker worker) =>
         {
             if (worker.CurrentSnapshot is not { } snapshot)
             {
@@ -170,4 +178,31 @@ public sealed record ReleasedHandoffSeedRequest(
     string TransitId,
     Guid HandlingCaseId,
     string PostalScheme,
-    string PostalValue);
+    string PostalValue)
+{
+    public bool TryCreateTransit(out TransitState transit)
+    {
+        try
+        {
+            transit = new TransitState(
+                new TransitId(TransitId),
+                new HandlingCaseId(HandlingCaseId),
+                new PostalItemIdentifier(PostalScheme, PostalValue),
+                TransitRoute.ImportContinuation,
+                "dp2",
+                XrayOwnershipPhase.MainLineReturned,
+                UpstreamDepartureConfirmed: true,
+                XrayHandoffRecorded: true,
+                XrayReturnReady: true,
+                CustomsDisposition.ReleaseReady,
+                CustomsEpisode: 1,
+                PhysicalOutcome.None);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            transit = null!;
+            return false;
+        }
+    }
+}

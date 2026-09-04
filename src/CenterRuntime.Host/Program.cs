@@ -71,7 +71,9 @@ app.MapGet("/health/ready", (CenterRuntimeWorker worker) =>
 
 if (profile.Environment == CenterEnvironment.Simulation)
 {
-    app.MapPost("/simulation/v1/movements", (
+    var simulation = app.MapGroup("/simulation")
+        .AddEndpointFilter(new SimulationControlEndpointFilter(profile.SimulationControlToken));
+    simulation.MapPost("/v1/movements", (
         MovementIntentRequest request,
         ILineHandlingPort lineHandling,
         TimeProvider timeProvider) => SimulationMovementEndpoint.Submit(

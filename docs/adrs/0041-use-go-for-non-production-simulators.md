@@ -18,7 +18,7 @@ protocol probes, and simulator evidence utilities may use a separately pinned
 Go toolchain when their implementation stays behind public wire or data
 contracts.
 
-Slice 1 pins Go 1.26.5 in the `simulator` module. Go simulator packages are
+Slice 1 pins Go 1.26.8 in the `simulator` module. Go simulator packages are
 never referenced by product projects. Shared meaning crosses the language
 boundary only through reviewed contract types, versioned synthetic profiles,
 data-only scenarios, wire protocols, and conformance evidence.

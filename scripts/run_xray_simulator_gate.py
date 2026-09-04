@@ -157,8 +157,8 @@ def run_foundation_checks(
 ) -> None:
     version_log = gate_dir / "logs/go-version.log"
     run_command([go, "env", "GOVERSION"], SIMULATOR, environment, version_log)
-    if version_log.read_text(encoding="utf-8").strip() != "go1.26.5":
-        raise GateFailure("x-ray simulator gate requires Go 1.26.5")
+    if version_log.read_text(encoding="utf-8").strip() != "go1.26.8":
+        raise GateFailure("x-ray simulator gate requires Go 1.26.8")
 
     gofmt = str(Path(go).with_name("gofmt"))
     format_log = gate_dir / "logs/gofmt.log"
@@ -372,7 +372,7 @@ def resolve_go_toolchain(
             "--rm",
             "-v",
             f"{destination}:/out:z",
-            "docker.io/library/golang:1.26.5-alpine",
+            "docker.io/library/golang:1.26.8-alpine@sha256:ce864e7223ac17b1775e6fd0b4c0db580c2eb50e7953a427916379e4b92a1628",
             "sh",
             "-c",
             "cp -a /usr/local/go/. /out/",
@@ -385,7 +385,7 @@ def resolve_go_toolchain(
     )
     if result.returncode != 0:
         temporary.cleanup()
-        raise GateFailure(f"Podman could not provide Go 1.26.5:\n{result.stdout}")
+        raise GateFailure(f"Podman could not provide Go 1.26.8:\n{result.stdout}")
     go = destination / "bin/go"
     if not go.is_file():
         temporary.cleanup()

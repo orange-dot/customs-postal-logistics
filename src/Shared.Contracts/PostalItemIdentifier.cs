@@ -4,6 +4,9 @@ namespace CustomsPostalLogistics.Shared.Contracts;
 
 public sealed record PostalItemIdentifier
 {
+    public const int MaximumSchemeLength = 32;
+    public const int MaximumValueLength = 256;
+
     public PostalItemIdentifier(string scheme, string value)
     {
         Scheme = NormalizeScheme(scheme);
@@ -24,6 +27,12 @@ public sealed record PostalItemIdentifier
         {
             throw new ArgumentException("Postal scheme must start with a lowercase ASCII letter.", nameof(scheme));
         }
+        if (normalized.Length > MaximumSchemeLength)
+        {
+            throw new ArgumentException(
+                $"Postal scheme cannot exceed {MaximumSchemeLength} characters.",
+                nameof(scheme));
+        }
 
         foreach (var character in normalized)
         {
@@ -40,9 +49,17 @@ public sealed record PostalItemIdentifier
     {
         ArgumentNullException.ThrowIfNull(value);
         var normalized = value.Trim().Normalize(NormalizationForm.FormC);
-        return normalized.Length > 0
-            ? normalized
-            : throw new ArgumentException("Postal value cannot be empty.", nameof(value));
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("Postal value cannot be empty.", nameof(value));
+        }
+        if (normalized.Length > MaximumValueLength)
+        {
+            throw new ArgumentException(
+                $"Postal value cannot exceed {MaximumValueLength} characters.",
+                nameof(value));
+        }
+        return normalized;
     }
 
     private static bool IsAsciiLetter(char character) => character is >= 'a' and <= 'z';

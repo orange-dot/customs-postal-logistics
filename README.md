@@ -15,6 +15,11 @@ system with explicit domain boundaries. A distributed Network Coordination
 Core supports the network without controlling centre actuators or creating
 item-level holds.
 
+The product is configuration-driven within those boundaries. Approved
+operator, jurisdiction, centre, and equipment variation is expressed through
+typed, versioned operational artifacts that are validated, simulated,
+approved, activated locally, and retained through physical execution.
+
 ## Scope
 
 The accepted product boundary covers:
@@ -33,6 +38,8 @@ The accepted product boundary covers:
   the first postal-sorting business slice;
 - dispatch manifests, custody transfer, and durable inter-centre exchange;
 - versioned multi-source postal electronic-data enrichment;
+- governed operational configuration releases with exact artifact provenance,
+  validity, local activation, replay, revocation, and safe absence behaviour;
 - a logically central, physically distributed network control plane and
   non-authoritative cross-centre analytics;
 - deterministic physical-conveyor simulation behind a synthetic Modbus TCP
@@ -49,13 +56,35 @@ ends after an authorised and physically confirmed handoff. A later valid
 restrictive statement can open a new retrieval episode, but neither Postal
 Sorting nor the Network Core can manufacture customs authority.
 
+## Configuration-driven integration
+
+Stable product code defines the reviewed capabilities, authority boundaries,
+typed topology, workflow primitives, physical-confirmation rules, and safety
+invariants. Configuration defines how a particular operator and centre use
+those capabilities. It cannot add executable scripts, invent new domain
+semantics, weaken restrictive decisions, or replace certified machine safety.
+
+An immutable operational configuration release resolves exact versions of
+external mappings, approved policy, a `CenterProfile`, local plans, and network
+constraints. Candidate changes are validated and compared through deterministic
+simulation before authenticated publication. Each executed decision retains the
+release, rule, plan, topology, and adapter provenance needed to explain its
+physical result.
+
+The full authoring, distribution, behavioural-diff, and cross-artifact
+activation platform remains docs-first. The current executable configuration
+claim is limited to the bounded profiles and local sort-plan lifecycle named
+below. See [Configuration-driven integration](docs/configuration-driven-integration.md).
+
 ## Architecture status
 
-The inherited Slice 1 proposals, their review, and the multi-centre expansion
-decisions are closed as one coherent baseline. ADR 0001 through ADR 0045 are
-accepted; no architecture proposal remains implicitly open:
+The inherited Slice 1 proposals, their review, and the multi-centre and
+governed-configuration expansion decisions are closed as one coherent
+baseline. ADR 0001 through ADR 0046 are accepted; no architecture proposal
+remains implicitly open:
 
 - [Architecture overview](docs/architecture.md)
+- [Configuration-driven integration](docs/configuration-driven-integration.md)
 - [Simulation and emulation baseline](docs/simulation.md)
 - [Implementation Slice 1 backlog](docs/backlog/implementation-slice-1.md)
 - [Implementation Slice 2 x-ray backlog](docs/backlog/implementation-slice-2-xray.md)
@@ -154,7 +183,7 @@ Run the product-side x-ray contract, correlation, and adapter checks with:
 dotnet run --project tests/XrayChecks/XrayChecks.csproj
 ```
 
-The standalone gate requires the pinned .NET SDK, Go 1.26.5, and Podman
+The standalone gate requires the pinned .NET SDK, Go 1.26.8, and Podman
 Compose. If Go is not on `PATH`, pass its executable with `--go /path/to/go`
 or set `SIMULATOR_GO`.
 
@@ -167,7 +196,7 @@ python3 scripts/run_slice.py --slice 1
 This command runs two deterministic virtual-time replays and one real Modbus
 TCP lane under Podman Compose, validates every evidence bundle, compares the
 domain outcomes, and rejects production use of the synthetic profile. When a
-host Go executable is absent, it extracts the pinned Go 1.26.5 toolchain from
+host Go executable is absent, it extracts the pinned Go 1.26.8 toolchain from
 the Podman image into a temporary directory for `test`, race, and vet checks.
 The reviewed passing execution is `slice1-gate-20260810T210633Z`; its ignored
 summary is under `artifacts/slice1-gate/`.
@@ -177,14 +206,27 @@ summary is under `artifacts/slice1-gate/`.
 GitHub Actions runs two SHA-pinned workflows on pull requests and pushes to
 `main`. `CI` is the container-free quality lane: it checks the exact .NET and
 Go toolchains, locked restore, build, EF migration drift, architecture and
-domain checks, Go format/test/race/vet, Slopwatch, contract drift, repository
-safety, production isolation, and database fail-closed behaviour.
+domain checks, Go format/test/race/vet plus `govulncheck`, the direct and
+transitive NuGet vulnerability audit, Slopwatch, contract drift, current-tree
+and full-history repository safety, production isolation, and database
+fail-closed behaviour.
 
 `Acceptance` runs the canonical Slice 1 and Slice 5 commands on a hosted
-Ubuntu runner with rootless Podman Compose. It also runs nightly and uploads
-the generated manifests, projections, invariant verdicts, timelines, and logs
-as a retained evidence artifact. Both workflows support manual dispatch;
-manual Acceptance runs may select all gates, Slice 1, or Slice 5.
+Ubuntu runner with rootless Podman Compose. Before the functional gates it
+builds both digest-pinned application images, emits CycloneDX SBOMs, and fails
+on every High or Critical image vulnerability. It also runs nightly and
+uploads the generated manifests, projections, invariant verdicts, timelines,
+security reports, and logs as a retained evidence artifact. Both workflows
+support manual dispatch; manual Acceptance runs may select all gates, Slice 1,
+or Slice 5.
+
+Center Runtime exposes health endpoints without authentication. Every
+`/simulation/*` control or state route requires the per-run bearer token in
+`CPL_SIMULATION_CONTROL_TOKEN`. Profiles bind to loopback by default; a
+non-loopback simulation bind also requires
+`CPL_ALLOW_NON_LOOPBACK_SIMULATION=true`. The canonical runners generate the
+token in memory and pass it only to the Center Runtime and its scenario
+coordinator; it is not written to evidence manifests or logs.
 
 ## Evidence boundary
 

@@ -171,6 +171,8 @@ services:
       CPL_LINE_ID: synthetic-postal-line-1
       CPL_OWNER_INSTANCE_ID: center-compose-postal-owner
       CPL_LISTEN_URL: http://0.0.0.0:18081
+      CPL_SIMULATION_CONTROL_TOKEN: ${SIM_CONTROL_TOKEN:?SIM_CONTROL_TOKEN is required}
+      CPL_ALLOW_NON_LOOPBACK_SIMULATION: "true"
       CPL_MODBUS_HOST: plant
       CPL_MODBUS_PORT: "1503"
       CPL_XRAY_HOST: xray
@@ -213,6 +215,8 @@ services:
       - 60s
       - --output
       - /observations/${SIM_RUN_ID:?SIM_RUN_ID is required}-coordinator.json
+    environment:
+      CPL_SIMULATION_CONTROL_TOKEN: ${SIM_CONTROL_TOKEN:?SIM_CONTROL_TOKEN is required}
     volumes:
       - ${SLICE5_OBSERVATIONS_DIR:?SLICE5_OBSERVATIONS_DIR is required}:/observations:z
     depends_on:

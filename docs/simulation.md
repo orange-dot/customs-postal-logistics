@@ -1,6 +1,6 @@
 # Simulation And Emulation Baseline
 
-Status: Accepted design baseline (2026-08-12)
+Status: Accepted design baseline (2026-08-15)
 
 This document defines the simulation surface established and refined by
 [ADR 0033](adrs/0033-make-simulation-and-emulation-first-class-capabilities.md),
@@ -10,13 +10,13 @@ This document defines the simulation surface established and refined by
 [ADR 0037](adrs/0037-use-layered-container-simulation-profiles.md),
 [ADR 0038](adrs/0038-keep-core-and-center-control-in-the-system-under-test.md),
 [ADR 0039](adrs/0039-use-modbus-tcp-raw-tcp-and-serial-equipment-boundaries.md),
-and
 [ADR 0040](adrs/0040-build-delivery-slices-simulator-first.md),
 [ADR 0041](adrs/0041-use-go-for-non-production-simulators.md),
 [ADR 0042](adrs/0042-coordinate-main-line-and-xray-ownership.md),
 [ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md),
-[ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md), and
-[ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md).
+[ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md),
+[ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md), and
+[ADR 0046](adrs/0046-govern-configuration-as-versioned-operational-releases.md).
 ADR 0038's partial supersession of ADRs 0034, 0035, and 0037 is recorded in the
 [ADR index](adrs/index.md). This is an implementation contract. The bounded
 Slice 1 conveyor plant, independent probe, Center Runtime integration, Podman
@@ -38,6 +38,11 @@ hardware-in-the-loop testing.
 
 Simulation never supplies a production fallback and never creates production
 authority or physical evidence.
+
+The same deterministic lane also supports configuration change control. An
+active and candidate operational release may be evaluated against identical
+resolved inputs to produce a behavioural diff. Candidate and shadow outcomes
+remain non-actuating and non-authoritative.
 
 ## Simulator-first delivery
 
@@ -178,6 +183,16 @@ Docker Compose is the canonical local integration platform. Kubernetes is the
 canonical distributed simulation platform; it is not required for the fast
 developer loop.
 
+Center Runtime health endpoints remain unauthenticated for liveness and
+readiness probing. Every `/simulation/*` control and state endpoint requires a
+per-run bearer token supplied as `CPL_SIMULATION_CONTROL_TOKEN`. The runtime
+binds to loopback by default and refuses a non-loopback listener unless
+`CPL_ALLOW_NON_LOOPBACK_SIMULATION=true` is also set. Canonical runners create
+a fresh token for each invocation, share it only with the Center Runtime and
+scenario coordinator, and do not persist it in evidence or logs. This control
+protects the simulation plane; it does not make a synthetic profile suitable
+for production.
+
 The Docker centre profile may initialize the runtime with a reviewed synthetic
 package fixture when Core behaviour is outside the experiment boundary. A
 Docker extension may instead run actual Core nodes. No profile substitutes a
@@ -186,10 +201,12 @@ a product component that it did not execute.
 
 ## Scenario contract
 
-A scenario is bounded, versioned, synthetic data. It names topology and policy,
-initial items and custody, scheduled device and authority events, injected
-faults, stop conditions, and expected invariants. It contains no arbitrary
-scripts. Random generation always records its seed and resolved values.
+A scenario is bounded, versioned, synthetic data. It names the operational
+configuration release or exact topology, policy, profile, plan, contract, and
+model versions under comparison; initial items and custody; scheduled device
+and authority events; injected faults; stop conditions; and expected
+invariants. It contains no arbitrary scripts. Random generation always records
+its seed and resolved values.
 
 Virtual-time runs are the reproducible proof lane. Wall-clock runs are used for
 interactive, protocol, load, and operational behaviour and are labelled as
@@ -210,6 +227,11 @@ Each named run writes to `artifacts/simulation/<SimulationRunId>/` and includes
 a manifest, resolved scenario, attributed timeline, invariant verdicts,
 metrics, component logs or references, and a summary separating baseline,
 latest result, and unknowns. Generated artifacts are not committed by default.
+
+A configuration comparison additionally retains both release manifests and a
+semantic behavioural diff covering changed requirements, routes, exceptions,
+blocked cases, requested effects, and invariant results. A text-only diff is
+not execution evidence.
 
 An incomplete bundle is exploratory evidence, not a passed simulation proof.
 Private real-world fixtures and protocol captures never enter a public bundle.
@@ -299,3 +321,5 @@ Runtime and every protocol peer. Postal recognition, controller acceptance,
 plant confirmation, and confirmed controller clear remain separate facts.
 The evidence does not implement or claim `SQ-005` bulk exchange, EDI,
 Independent Control, retrieval execution, dispatch, or inter-centre custody.
+No current gate claims cross-artifact operational-release activation,
+behavioural-diff reporting, or shadow evaluation.

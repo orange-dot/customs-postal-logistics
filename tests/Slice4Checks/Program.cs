@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using CenterRuntime.Host;
 using CustomsPostalLogistics.LineHandling.Runtime;
 using CustomsPostalLogistics.Shared.Contracts;
 using CustomsPostalLogistics.Xray.Contracts;
@@ -11,6 +12,7 @@ using CustomsPostalLogistics.Xray.Serial;
 var checks = new (string Name, Func<Task> Run)[]
 {
     ("shared identity canonicalization", () => Run(CheckSharedIdentities)),
+    ("simulation control authentication and request validation", () => Run(CheckSimulationControlSecurity)),
     ("dual physical and controller handoff truth", () => Run(CheckHandoffTruth)),
     ("customs gap, scoped resolution, and later episode", () => Run(CheckCustomsHistory)),
     ("set-valued DP2 collateral decision", () => Run(CheckDp2Decision)),
@@ -50,6 +52,37 @@ static void CheckSharedIdentities()
     Throws<ArgumentException>(() => _ = new PostalItemIdentifier("9-invalid", "value"));
     Throws<ArgumentException>(() => _ = new TransitId(" "));
     Throws<ArgumentException>(() => _ = new HandlingCaseId(Guid.Empty));
+    Throws<ArgumentException>(() => _ = new TransitId(new string('t', TransitId.MaximumLength + 1)));
+    Throws<ArgumentException>(() => _ = new PostalItemIdentifier(
+        new string('s', PostalItemIdentifier.MaximumSchemeLength + 1),
+        "value"));
+    Throws<ArgumentException>(() => _ = new PostalItemIdentifier(
+        "synthetic",
+        new string('v', PostalItemIdentifier.MaximumValueLength + 1)));
+}
+
+static void CheckSimulationControlSecurity()
+{
+    var token = new string('a', SimulationControlAccess.MinimumTokenLength);
+    SimulationControlAccess.ValidateConfiguration("http://127.0.0.1:18081", token, false);
+    SimulationControlAccess.ValidateConfiguration("http://0.0.0.0:18081", token, true);
+    Throws<InvalidOperationException>(() =>
+        SimulationControlAccess.ValidateConfiguration("http://0.0.0.0:18081", token, false));
+    Throws<ArgumentException>(() =>
+        SimulationControlAccess.ValidateConfiguration("http://127.0.0.1:18081", "short", false));
+    True(SimulationControlAccess.IsAuthorized($"Bearer {token}", token), "matching bearer token authorizes");
+    True(!SimulationControlAccess.IsAuthorized($"Bearer {token}x", token), "different bearer token rejects");
+    True(!SimulationControlAccess.IsAuthorized(null, token), "missing bearer token rejects");
+
+    var handlingCaseId = Guid.Parse("50000000-0000-0000-0000-000000000001");
+    var valid = new ReleasedHandoffSeedRequest("transit", handlingCaseId, "s10", "ITEM-1");
+    True(valid.TryCreateTransit(out var transit), "valid released handoff parses before mailbox admission");
+    Equal("transit", transit.TransitId.Value, "validated transit identity");
+
+    var empty = valid with { TransitId = " " };
+    True(!empty.TryCreateTransit(out _), "empty transit rejects before mailbox admission");
+    var oversized = valid with { TransitId = new string('t', TransitId.MaximumLength + 1) };
+    True(!oversized.TryCreateTransit(out _), "oversized transit rejects before mailbox admission");
 }
 
 static void CheckHandoffTruth()

@@ -5,6 +5,8 @@ public sealed record IntegratedCenterProfile(
     string LineId,
     string OwnerInstanceId,
     string ListenUrl,
+    string SimulationControlToken,
+    bool AllowNonLoopbackSimulation,
     string ModbusHost,
     int ModbusPort,
     byte ModbusUnitId,
@@ -54,6 +56,8 @@ public sealed record IntegratedCenterProfile(
             Read("CPL_LINE_ID", "synthetic-line-1"),
             Read("CPL_OWNER_INSTANCE_ID", $"center-{Environment.ProcessId}"),
             Read("CPL_LISTEN_URL", "http://127.0.0.1:18081"),
+            ReadRequired("CPL_SIMULATION_CONTROL_TOKEN"),
+            ParseBoolean("CPL_ALLOW_NON_LOOPBACK_SIMULATION", false),
             Read("CPL_MODBUS_HOST", "127.0.0.1"),
             ParsePort("CPL_MODBUS_PORT", 1502),
             checked((byte)ParseInt("CPL_MODBUS_UNIT_ID", 1, 1, 247)),
@@ -85,10 +89,10 @@ public sealed record IntegratedCenterProfile(
         {
             throw new ArgumentException("Integrated profile identities and hosts are required.");
         }
-        if (!Uri.TryCreate(ListenUrl, UriKind.Absolute, out var listen) || listen.Scheme != Uri.UriSchemeHttp)
-        {
-            throw new ArgumentException("CPL_LISTEN_URL must be an absolute HTTP URL.");
-        }
+        SimulationControlAccess.ValidateConfiguration(
+            ListenUrl,
+            SimulationControlToken,
+            AllowNonLoopbackSimulation);
     }
 
     private static Uri ParseHttpUri(string name, string defaultValue)
@@ -107,6 +111,14 @@ public sealed record IntegratedCenterProfile(
         return int.TryParse(value, out var parsed) && parsed >= minimum && parsed <= maximum
             ? parsed
             : throw new ArgumentException($"{name} is outside its permitted range.");
+    }
+
+    private static bool ParseBoolean(string name, bool defaultValue)
+    {
+        var value = Read(name, defaultValue.ToString());
+        return bool.TryParse(value, out var parsed)
+            ? parsed
+            : throw new ArgumentException($"{name} must be true or false.");
     }
 
     private static string ReadRequired(string name) =>

@@ -1,9 +1,10 @@
 # Architecture ADR Closure
 
-Date: 2026-08-12
+Date: 2026-08-15
 
 This register closes every decision inherited from the frozen predecessor and
-the multi-centre and simulation decisions made for the successor. The
+the multi-centre, simulation, and governed-configuration decisions made for
+the successor. The
 predecessor remains historical evidence and is not edited. The successor keeps
 inherited numbers so proposal, review finding, and final decision can be traced
 without copying the old documents.
@@ -46,8 +47,8 @@ No inherited proposal remains `Proposed` in the successor.
 ## Successor expansion decisions
 
 The following decisions incorporate the additional operational evidence and
-the multi-centre and simulation product directions. They are new successor
-decisions rather than copied predecessor ADRs.
+the multi-centre, simulation, and governed-configuration product directions.
+They are new successor decisions rather than copied predecessor ADRs.
 
 | Decision | Status | Scope and precedence |
 |---|---|---|
@@ -72,8 +73,9 @@ decisions rather than copied predecessor ADRs.
 | [ADR 0043](adrs/0043-use-postgresql-transactional-runtime-state.md) | Accepted | Selects PostgreSQL state-plus-history storage, transactional transitions, advisory lease and fencing, inbox/outbox, and explicit physical-effect recovery for Slice 4. |
 | [ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md) | Accepted | Separates postal recognition, controller progress, and physical truth; linearizes restriction races in the line mailbox; and correlates Postal TCP operations with Modbus v3 readback. |
 | [ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md) | Accepted | Makes canonical local sort plans append-only PostgreSQL deployment inputs with pinned provenance and dispatch-time revalidation, while leaving SQ-005 exchange out of scope. |
+| [ADR 0046](adrs/0046-govern-configuration-as-versioned-operational-releases.md) | Accepted | Governs operator, jurisdiction, centre, and equipment variation as typed artifacts resolved into immutable operational releases with validation, behavioural comparison, approval, local activation, pinning, revocation, and execution provenance. It extends the existing bounded vocabulary and does not introduce a general-purpose workflow engine. |
 
-All ADRs from 0001 through 0045 are closed and accepted. The partial
+All ADRs from 0001 through 0046 are closed and accepted. The partial
 supersessions above leave every other clause of ADRs 0015, 0019, 0024, 0034,
 0035, and 0037 in force.
 
@@ -116,6 +118,12 @@ operator-owned data. A missing input has an accepted safe behaviour:
 - no published, unexpired local sort plan or recognised destination: the item
   takes the reviewed centre-profile exception port; controller absence or
   acceptance never becomes a route confirmation;
+- no complete, compatible, approved, and locally verified operational
+  configuration release: the affected positive flow is not ready and takes
+  its reviewed safe exception path rather than mixing artifact versions;
+- a candidate or shadow configuration result: it may contribute comparison
+  evidence only and can never command equipment or satisfy authority or
+  physical-confirmation requirements;
 - no current, unambiguous EDI enrichment when policy requires it: automatic
   release is prohibited and the item takes data resolution or another safe
   exception path;
@@ -147,7 +155,9 @@ operator-owned data. A missing input has an accepted safe behaviour:
 The concrete Core datastore, consensus library, message transport, EDI gateway
 placement, future centre microservice split, simulation engine implementation,
 Modbus library, virtual serial mechanism, web framework, container packaging,
-Kubernetes packaging, and fault-injection tool remain implementation
-selections. Their required authority, availability, consistency, safety,
-replay, transport, and evidence semantics are already closed by the ADRs
-above; choosing products requires measured prototypes and later ADRs.
+Kubernetes packaging, fault-injection tool, configuration artifact formats,
+configuration datastore, signing technology, authoring surface, and
+distribution protocol remain implementation selections. Their required
+authority, availability, consistency, safety, replay, transport, and evidence
+semantics are already closed by the ADRs above; choosing products requires
+measured prototypes and later ADRs.

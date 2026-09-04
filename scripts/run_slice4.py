@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -270,6 +271,7 @@ def run_compose(
     center_image = f"localhost/{project}-center:{gate_id}"
     compose_environment = environment | {
         "SIM_RUN_ID": run_id,
+        "SIM_CONTROL_TOKEN": secrets.token_urlsafe(32),
         "SIMULATOR_IMAGE": simulator_image,
         "CENTER_IMAGE": center_image,
         "SLICE4_OBSERVATIONS_DIR": str((gate_dir / "observations").resolve()),
@@ -566,7 +568,7 @@ def resolve_go(value: str | None) -> tuple[str, tempfile.TemporaryDirectory[str]
     result = subprocess.run(
         [
             "podman", "run", "--rm", "-v", f"{destination}:/out:z",
-            "docker.io/library/golang:1.26.5-alpine", "sh", "-c",
+            "docker.io/library/golang:1.26.8-alpine@sha256:ce864e7223ac17b1775e6fd0b4c0db580c2eb50e7953a427916379e4b92a1628", "sh", "-c",
             "cp -a /usr/local/go/. /out/",
         ],
         cwd=ROOT,
@@ -578,7 +580,7 @@ def resolve_go(value: str | None) -> tuple[str, tempfile.TemporaryDirectory[str]
     go = destination / "bin/go"
     if result.returncode != 0 or not go.is_file():
         temporary.cleanup()
-        raise Slice4Failure(f"Podman could not provide Go 1.26.5: {result.stdout}")
+        raise Slice4Failure(f"Podman could not provide Go 1.26.8: {result.stdout}")
     return str(go), temporary
 
 
