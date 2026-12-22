@@ -83,10 +83,8 @@ func run() error {
 	defer cancel()
 	client := &http.Client{Timeout: 2 * time.Second}
 	centerClient := authenticatedClient(cfg.controlToken, 2*time.Second)
-	if _, err := waitState(ctx, centerClient, cfg.center, func(state centerState) bool {
-		return state.AggregateRevision >= 0
-	}); err != nil {
-		return fmt.Errorf("Center Runtime did not expose state: %w", err)
+	if err := waitOperational(ctx, centerClient, cfg.center); err != nil {
+		return err
 	}
 	if err := post(centerClient, cfg.center+"/simulation/v2/transits", map[string]any{
 		"transitId": transitID, "handlingCaseId": nil,
@@ -221,6 +219,18 @@ func setSnapshot(client *http.Client, base string, snapshot plantSnapshot) error
 	return post(client, base+"/v2/actions", map[string]any{
 		"kind": "set_snapshot", "snapshot": snapshot,
 	}, http.StatusOK)
+}
+
+// waitOperational waits until the line has applied a coherent plant snapshot.
+// Center Runtime exposes state in Starting mode before it processes requests,
+// so a transit posted then waits for the whole cold start.
+func waitOperational(ctx context.Context, client *http.Client, base string) error {
+	if _, err := waitState(ctx, client, base, func(state centerState) bool {
+		return state.LineMode == "Operational"
+	}); err != nil {
+		return fmt.Errorf("line did not become operational: %w", err)
+	}
+	return nil
 }
 
 func waitTransit(
