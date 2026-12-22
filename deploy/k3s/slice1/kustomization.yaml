@@ -8,4 +8,3 @@ namespace: cpl-slice1
 resources:
   - namespace.yaml
   - artifacts-hostpath.yaml
-  - baseline-service.yaml

@@ -84,7 +84,7 @@ sudo k3s ctr -n k8s.io images list | grep -E 'cpl-slice1-(center|simulator)' || 
     exit 1
 }
 
-echo "Applying the namespace, artifact volume, and baseline Service..."
+echo "Applying the namespace and artifact volume..."
 kubectl apply -k "$manifests"
 
 if ! kubectl -n "$namespace" get secret slice1-control >/dev/null 2>&1; then
