@@ -44,15 +44,13 @@ public static class SimulationEvidence
         };
         foreach (var file in directory.EnumerateFiles("*", options))
         {
-            try
+            // Components replace files while the run is active. Exists caches the
+            // file status that Length then reads, so a vanished file is skipped.
+            if (file.Exists)
             {
                 files.Add(new EvidenceFile(
                     Path.GetRelativePath(root.FullName, file.FullName).Replace('\\', '/'),
                     file.Length));
-            }
-            catch (FileNotFoundException)
-            {
-                // Components replace files while the run is active.
             }
         }
 
