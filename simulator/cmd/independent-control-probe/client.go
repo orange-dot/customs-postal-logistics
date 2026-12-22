@@ -92,16 +92,12 @@ func readFrame(reader io.Reader, contract contract, channel string) (envelope, s
 	if _, err := io.ReadFull(reader, content); err != nil {
 		return envelope{}, "", err
 	}
-	if code := exactProperties(content, envelopeProperties); code != "" {
+	if code := checkObject(content, envelopeProperties); code != "" {
 		return envelope{}, code, nil
 	}
 	var received envelope
 	if err := json.Unmarshal(content, &received); err != nil {
 		return envelope{}, "malformed_json", nil
-	}
-	sourceTime, err := time.Parse(sourceTimeLayout, received.SourceTime)
-	if err != nil || sourceTime.Format(sourceTimeLayout) != received.SourceTime || received.MessageID == "" {
-		return envelope{}, "invalid_field", nil
 	}
 	digest := sha256.Sum256(received.Body)
 	switch {
@@ -114,37 +110,72 @@ func readFrame(reader io.Reader, contract contract, channel string) (envelope, s
 	case hex.EncodeToString(digest[:]) != received.PayloadHash:
 		return envelope{}, "payload_hash_mismatch", nil
 	}
-	return received, exactProperties(received.Body, bodyProperties[received.MessageKind]), nil
+	return received, checkObject(received.Body, bodyProperties[received.MessageKind]), nil
 }
 
-var envelopeProperties = []string{
-	"contractVersion", "channel", "messageKind", "messageId", "inResponseTo",
-	"peerEpoch", "sourceSequence", "sourceTime", "payloadHash", "body",
+type valueCheck func(json.RawMessage) bool
+
+var envelopeProperties = map[string]valueCheck{
+	"contractVersion": isText, "channel": isText, "messageKind": isText, "messageId": isText,
+	"inResponseTo": orNull(isText), "peerEpoch": isCount, "sourceSequence": isCount,
+	"sourceTime": isSourceTime, "payloadHash": isText, "body": isPresent,
 }
 
-var bodyProperties = map[string][]string{
-	"Challenge":     {"peerNonce", "peerProof"},
-	"Authenticated": {"sessionId", "heartbeatIntervalMs", "heartbeatTimeoutMs"},
+var bodyProperties = map[string]map[string]valueCheck{
+	"Challenge":     {"peerNonce": isText, "peerProof": isText},
+	"Authenticated": {"sessionId": isText, "heartbeatIntervalMs": isPositive, "heartbeatTimeoutMs": isPositive},
 	"Heartbeat":     {},
 	"ControlStatement": {
-		"statementId", "statementKind", "sourceAuthority", "handlingCaseId", "transitId",
-		"evidenceVersion", "actionTime", "validFrom", "validUntil", "cancelsStatementId",
+		"statementId": isText, "statementKind": isText, "sourceAuthority": isText,
+		"handlingCaseId": isText, "transitId": isText, "evidenceVersion": isPositive,
+		"actionTime": isSourceTime, "validFrom": isSourceTime, "validUntil": orNull(isSourceTime),
+		"cancelsStatementId": orNull(isText),
 	},
-	"HistoryUnavailable": {"detail"},
-	"RequestOutcome":     {"result", "detail", "originalResult"},
-	"ProtocolError":      {"code"},
+	"HistoryUnavailable": {"detail": isText},
+	"RequestOutcome":     {"result": isText, "detail": isText, "originalResult": orNull(isText)},
+	"ProtocolError":      {"code": isText},
 }
 
-// exactProperties requires one flat object with each expected property once.
-// Decoding into a struct would hide missing, repeated, and extra properties.
-func exactProperties(content []byte, expected []string) string {
+func isPresent(value json.RawMessage) bool { return !isNull(value) }
+
+func isNull(value json.RawMessage) bool { return string(value) == "null" }
+
+func isText(value json.RawMessage) bool {
+	var text string
+	return !isNull(value) && json.Unmarshal(value, &text) == nil && text != ""
+}
+
+func isCount(value json.RawMessage) bool {
+	var count uint64
+	return !isNull(value) && json.Unmarshal(value, &count) == nil
+}
+
+func isPositive(value json.RawMessage) bool { return isCount(value) && string(value) != "0" }
+
+func isSourceTime(value json.RawMessage) bool {
+	var text string
+	if json.Unmarshal(value, &text) != nil {
+		return false
+	}
+	parsed, err := time.Parse(sourceTimeLayout, text)
+	return err == nil && parsed.Format(sourceTimeLayout) == text
+}
+
+func orNull(check valueCheck) valueCheck {
+	return func(value json.RawMessage) bool { return isNull(value) || check(value) }
+}
+
+// checkObject requires one flat object with each expected property once and a
+// valid value. Decoding into a struct would hide missing, repeated, extra, and
+// null properties.
+func checkObject(content []byte, expected map[string]valueCheck) string {
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	if opening, err := decoder.Token(); err != nil || opening != json.Delim('{') {
 		return "malformed_json"
 	}
-	var names []string
+	seen := make(map[string]json.RawMessage)
 	for decoder.More() {
-		name, err := decoder.Token()
+		token, err := decoder.Token()
 		if err != nil {
 			return "malformed_json"
 		}
@@ -152,7 +183,12 @@ func exactProperties(content []byte, expected []string) string {
 		if err := decoder.Decode(&value); err != nil {
 			return "malformed_json"
 		}
-		names = append(names, fmt.Sprint(name))
+		name := fmt.Sprint(token)
+		_, repeated := seen[name]
+		if _, known := expected[name]; repeated || !known {
+			return "property_set_mismatch"
+		}
+		seen[name] = value
 	}
 	if _, err := decoder.Token(); err != nil {
 		return "malformed_json"
@@ -160,9 +196,13 @@ func exactProperties(content []byte, expected []string) string {
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return "malformed_json"
 	}
-	slices.Sort(names)
-	if !slices.Equal(names, slices.Sorted(slices.Values(expected))) {
+	if len(seen) != len(expected) {
 		return "property_set_mismatch"
+	}
+	for name, value := range seen {
+		if !expected[name](value) {
+			return "invalid_field"
+		}
 	}
 	return ""
 }
