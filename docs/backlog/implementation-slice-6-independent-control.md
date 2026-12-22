@@ -137,8 +137,15 @@ integrated run, so this gate neither uses nor claims them.
 Packaging the peer in the simulator container image is deferred to Gate A,
 which is the first consumer of an image.
 
+## Decision for Gate R
+
+When the requested regime disagrees with the confirmed item position, the
+confirmed position selects the execution regime, as ADR 0027 already requires.
+The disagreement is recorded with the statement. It neither rejects nor closes
+the requirement. This gate does not exercise that rule, because the peer does
+not know item position.
+
 ## Remaining unknowns
 
-Production authentication, timing, delivery guarantees, authority identities,
-and the policy for a requested regime that disagrees with the confirmed item
-position remain open. The last one must be settled before Gate R.
+Production authentication, timing, delivery guarantees, and authority
+identities remain open.
