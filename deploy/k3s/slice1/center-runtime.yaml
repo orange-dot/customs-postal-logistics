@@ -67,6 +67,7 @@ spec:
           volumeMounts:
             - name: artifacts
               mountPath: /artifacts
+              subPath: slice1-k3s
           startupProbe:
             httpGet:
               path: /health/live

@@ -79,6 +79,7 @@ spec:
               readOnly: true
             - name: artifacts
               mountPath: /artifacts
+              subPath: slice1-k3s
           resources:
             requests:
               cpu: 50m

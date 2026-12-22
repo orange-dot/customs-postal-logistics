@@ -3,10 +3,9 @@ kind: Kustomization
 
 namespace: cpl-slice1
 
+# Static resources only. scripts/import_slice1_images_to_k3s.sh applies the
+# workloads, because each run needs its own run ID and artifact directory.
 resources:
   - namespace.yaml
   - artifacts-hostpath.yaml
-  - plant.yaml
-  - center-runtime.yaml
   - baseline-service.yaml
-  - coordinator-job.yaml
