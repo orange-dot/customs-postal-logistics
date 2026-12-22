@@ -16,6 +16,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from compose_logs import collect_compose_logs
 from slice4_evidence import Slice4EvidenceError, validate_bundle, write_bundle
 from source_provenance import (
     digest_paths,
@@ -393,6 +394,7 @@ def run_compose(
         print(f"compose run={run_id}")
         return bundle
     finally:
+        collect_compose_logs(project, gate_dir / "logs/containers")
         run_unchecked(
             [*base, "down", "--volumes", "--remove-orphans"],
             ROOT,
