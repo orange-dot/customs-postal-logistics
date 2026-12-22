@@ -36,7 +36,7 @@ def main() -> int:
     parser.add_argument(
         "--go",
         default=os.environ.get("SIMULATOR_GO", shutil.which("go")),
-        help="path to Go 1.26.8; when omitted, extract the cached toolchain with Podman",
+        help="path to Go 1.26.12; when omitted, extract the cached toolchain with Podman",
     )
     args = parser.parse_args()
     if args.slice == 4:
@@ -114,8 +114,8 @@ def run_foundation_checks(
 ) -> None:
     version_log = gate_dir / "logs/go-version.log"
     run_command([go, "env", "GOVERSION"], ROOT / "simulator", environment, version_log)
-    if version_log.read_text(encoding="utf-8").strip() != "go1.26.8":
-        raise SliceFailure("Slice 1 gate requires the pinned Go 1.26.8 toolchain")
+    if version_log.read_text(encoding="utf-8").strip() != "go1.26.12":
+        raise SliceFailure("Slice 1 gate requires the pinned Go 1.26.12 toolchain")
 
     commands = [
         ([sys.executable, "scripts/validate_docs.py"], ROOT),
@@ -367,7 +367,7 @@ def resolve_go_toolchain(
             "--rm",
             "-v",
             f"{destination}:/out:z",
-            "docker.io/library/golang:1.26.8-alpine@sha256:ce864e7223ac17b1775e6fd0b4c0db580c2eb50e7953a427916379e4b92a1628",
+            "docker.io/library/golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe",
             "sh",
             "-c",
             "cp -a /usr/local/go/. /out/",
@@ -380,7 +380,7 @@ def resolve_go_toolchain(
     )
     if result.returncode != 0:
         temporary.cleanup()
-        raise SliceFailure(f"Podman could not provide Go 1.26.8:\n{result.stdout}")
+        raise SliceFailure(f"Podman could not provide Go 1.26.12:\n{result.stdout}")
     go = destination / "bin/go"
     if not go.is_file():
         temporary.cleanup()

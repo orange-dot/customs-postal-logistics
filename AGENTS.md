@@ -37,7 +37,7 @@ Keep native build and test commands current, and keep verification counts out
 of prose unless produced by the referenced run.
 
 The product contracts and host scaffolding use the pinned .NET SDK. The
-non-production simulator module uses Go 1.26.8. Validate implementation work
+non-production simulator module uses Go 1.26.12. Validate implementation work
 from the repository root with:
 
 ```bash

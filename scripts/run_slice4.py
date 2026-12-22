@@ -568,7 +568,7 @@ def resolve_go(value: str | None) -> tuple[str, tempfile.TemporaryDirectory[str]
     result = subprocess.run(
         [
             "podman", "run", "--rm", "-v", f"{destination}:/out:z",
-            "docker.io/library/golang:1.26.8-alpine@sha256:ce864e7223ac17b1775e6fd0b4c0db580c2eb50e7953a427916379e4b92a1628", "sh", "-c",
+            "docker.io/library/golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe", "sh", "-c",
             "cp -a /usr/local/go/. /out/",
         ],
         cwd=ROOT,
@@ -580,7 +580,7 @@ def resolve_go(value: str | None) -> tuple[str, tempfile.TemporaryDirectory[str]
     go = destination / "bin/go"
     if result.returncode != 0 or not go.is_file():
         temporary.cleanup()
-        raise Slice4Failure(f"Podman could not provide Go 1.26.8: {result.stdout}")
+        raise Slice4Failure(f"Podman could not provide Go 1.26.12: {result.stdout}")
     return str(go), temporary
 
 

@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: cpl-slice1
+
+# Static resources only. scripts/import_slice1_images_to_k3s.sh applies the
+# workloads, because each run needs its own run ID and artifact directory.
+resources:
+  - namespace.yaml
+  - artifacts-hostpath.yaml

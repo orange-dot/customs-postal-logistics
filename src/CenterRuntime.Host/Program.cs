@@ -1,6 +1,7 @@
 using CenterRuntime.Host;
 using CustomsPostalLogistics.LineHandling.Modbus;
 using CustomsPostalLogistics.LineHandling.Runtime;
+using System.Text.Json;
 
 if (args is ["healthcheck", "--url", var healthUrl])
 {
@@ -73,6 +74,18 @@ if (profile.Environment == CenterEnvironment.Simulation)
 {
     var simulation = app.MapGroup("/simulation")
         .AddEndpointFilter(new SimulationControlEndpointFilter(profile.SimulationControlToken));
+    simulation.MapGet("/v1/state", (CenterRuntimeWorker worker, LineController controller) =>
+        Results.Ok(new { status = worker.StateName, state = LineControl.ToSnapshot(controller.CurrentState) }));
+    simulation.MapGet("/v1/timeline", (CenterProfile currentProfile, int? limit) =>
+    {
+        var path = currentProfile.ComponentTimelinePath;
+        if (!File.Exists(path)) return Results.Ok(Array.Empty<JsonElement>());
+        var take = Math.Clamp(limit ?? 30, 1, 200);
+        var lines = File.ReadLines(path).Where(line => !string.IsNullOrWhiteSpace(line)).TakeLast(take);
+        return Results.Ok(lines.Select(line => JsonSerializer.Deserialize<JsonElement>(line)));
+    });
+    simulation.MapGet("/v1/evidence", (CenterProfile currentProfile) =>
+        Results.Ok(SimulationEvidence.List(currentProfile.ComponentTimelinePath)));
     simulation.MapPost("/v1/movements", (
         MovementIntentRequest request,
         ILineHandlingPort lineHandling,

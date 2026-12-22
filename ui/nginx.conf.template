@@ -1,0 +1,19 @@
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location /api/ {
+        proxy_pass ${CPL_CENTER_URL}/;
+        proxy_set_header Authorization "Bearer ${CPL_SIMULATION_CONTROL_TOKEN}";
+    }
+
+    location /plant/ {
+        proxy_pass ${CPL_PLANT_URL}/;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

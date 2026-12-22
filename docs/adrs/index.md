@@ -2,7 +2,7 @@
 
 All inherited Slice 1 decisions and the successor multi-centre, simulation,
 integrated-line, postal-sorting, and governed-configuration expansions are
-closed. ADR 0001 through ADR 0046 are `Accepted`. Accepted means
+closed. ADR 0001 through ADR 0047 are `Accepted`. Accepted means
 a decision is binding for implementation; it does not mean implementation is
 complete.
 
@@ -54,6 +54,7 @@ complete.
 44. [ADR 0044](0044-correlate-postal-controller-and-plant-handoff.md) — Correlate postal controller and plant handoff.
 45. [ADR 0045](0045-deploy-local-sort-plans-through-the-migrator.md) — Deploy local sort plans through the migrator.
 46. [ADR 0046](0046-govern-configuration-as-versioned-operational-releases.md) — Govern configuration as versioned operational releases.
+47. [ADR 0047](0047-use-supported-net-11-release.md) — Use the supported .NET 11 release.
 
 ## Partial supersession
 
@@ -78,6 +79,9 @@ complete.
   network-package, scenario, and local sort-plan decisions with one governed
   cross-artifact release lifecycle. It does not supersede ADR 0019's bounded
   vocabulary or introduce a general-purpose workflow engine.
+- ADR 0047 supersedes ADR 0003's selection of a preview SDK and preview
+  language version. ADR 0003's choice of .NET 11 and C# 15 union types remains
+  in force.
 
 ## Status rules
 

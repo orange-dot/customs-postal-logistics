@@ -303,6 +303,7 @@ def finalize_bundle(
     lane: str,
     clock_mode: str,
     build: dict[str, str],
+    execution_profile: str | None = None,
 ) -> None:
     bundle.mkdir(parents=True, exist_ok=True)
     (bundle / "logs").mkdir(exist_ok=True)
@@ -325,7 +326,7 @@ def finalize_bundle(
             "profileId": "synthetic-conveyor-v1",
             "modelVersion": "line-control-v1+plant-v1",
             "seed": scenario["seed"],
-            "executionProfile": "in-process" if clock_mode == "virtual" else "docker-centre",
+            "executionProfile": execution_profile or ("in-process" if clock_mode == "virtual" else "docker-centre"),
             "clockMode": clock_mode,
             "evidenceLane": lane,
             "startedAt": events[0]["sourceTime"],

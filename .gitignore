@@ -7,6 +7,9 @@ __pycache__/
 **/obj/
 TestResults/
 artifacts/
+node_modules/
+ui/dist/
+*.tsbuildinfo
 coverage/
 
 # Private operational evidence never belongs in the public source tree.
