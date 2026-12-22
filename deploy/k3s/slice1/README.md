@@ -5,6 +5,17 @@ imported images `localhost/cpl-slice1-center:rc1` and
 `localhost/cpl-slice1-simulator:rc1`; both workloads use
 `imagePullPolicy: Never`.
 
+k3s writes its kubeconfig to `/etc/rancher/k3s/k3s.yaml`, readable only by root.
+Copy it once for your user, and again if k3s regenerates it:
+
+```bash
+install -d -m 0700 ~/.kube
+sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" \
+  /etc/rancher/k3s/k3s.yaml ~/.kube/k3s.yaml
+```
+
+The script uses `~/.kube/k3s.yaml` unless `KUBECONFIG` is set.
+
 Build both images, then start a run from the repository root:
 
 ```bash
@@ -34,6 +45,7 @@ pods use. This is a lab profile, not a production storage design.
 Validation and rollback:
 
 ```bash
+export KUBECONFIG=~/.kube/k3s.yaml
 kubectl -n cpl-slice1 get pods,job,pvc
 kubectl -n cpl-slice1 logs job/slice1-coordinator
 kubectl -n cpl-slice1 rollout history deployment/slice1-center-runtime

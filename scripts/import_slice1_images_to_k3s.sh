@@ -38,6 +38,18 @@ command -v k3s >/dev/null || { echo "k3s is required" >&2; exit 1; }
 command -v kubectl >/dev/null || { echo "kubectl is required" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 
+# k3s writes its kubeconfig for root only, so kubectl needs a user-owned copy.
+if [[ -z "${KUBECONFIG:-}" ]]; then
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
+    [[ -r "$KUBECONFIG" ]] || {
+        echo "Missing or unreadable kubeconfig: $KUBECONFIG" >&2
+        echo "Set KUBECONFIG, or copy the one k3s generated:" >&2
+        echo "  install -d -m 0700 ~/.kube" >&2
+        echo "  sudo install -m 0600 -o \"\$(id -u)\" -g \"\$(id -g)\" /etc/rancher/k3s/k3s.yaml ~/.kube/k3s.yaml" >&2
+        exit 1
+    }
+fi
+
 podman image exists "$center_image" || {
     echo "Missing local image: $center_image" >&2
     echo "Build it first with: podman build --pull=never --tag $center_image --file CenterRuntime.Dockerfile ." >&2
@@ -71,9 +83,6 @@ sudo k3s ctr -n k8s.io images list | grep -E 'cpl-slice1-(center|simulator)' || 
     echo "k3s image import completed but the expected image names were not found" >&2
     exit 1
 }
-
-cluster_kubeconfig="${KUBECONFIG:-$HOME/.kube/k3s.yaml}"
-export KUBECONFIG="$cluster_kubeconfig"
 
 echo "Applying the namespace, artifact volume, and baseline Service..."
 kubectl apply -k "$manifests"
@@ -111,5 +120,6 @@ apply_for_run coordinator-job.yaml
 
 echo "Run $run_id started. Evidence: $artifact_root/$run_id"
 echo "Check the scenario with:"
+echo "  export KUBECONFIG=$KUBECONFIG"
 echo "  kubectl -n $namespace get pods,job"
 echo "  kubectl -n $namespace logs job/slice1-coordinator"
