@@ -1,0 +1,85 @@
+{
+  "profileId": "synthetic-independent-control-v1",
+  "version": "1",
+  "environment": "simulation",
+  "transport": "length-framed-tcp",
+  "contractVersion": "independent-control-tcp-v1",
+  "frame": {
+    "lengthPrefixBytes": 4,
+    "lengthByteOrder": "big-endian",
+    "bodyEncoding": "utf-8-json",
+    "maximumBodyBytes": 65536,
+    "payloadHash": "sha256-hex-of-body-bytes-as-sent"
+  },
+  "channels": {
+    "control": {
+      "consumerKinds": ["Hello", "Authenticate", "Heartbeat", "Subscribe", "StatementReceipt"],
+      "peerKinds": ["Challenge", "Authenticated", "Heartbeat", "ControlStatement", "HistoryUnavailable", "RequestOutcome", "ProtocolError"]
+    },
+    "data": {
+      "consumerKinds": ["Hello", "Authenticate", "Heartbeat", "TransferStart", "ItemSnapshot", "TransferStop"],
+      "peerKinds": ["Challenge", "Authenticated", "Heartbeat", "RequestOutcome", "ProtocolError"]
+    }
+  },
+  "authentication": {
+    "scheme": "mutual-hmac-sha256-challenge",
+    "principal": "center-runtime-independent-control",
+    "keySource": "per-run-environment-value",
+    "perChannel": true
+  },
+  "heartbeat": { "intervalMs": 250, "timeoutMs": 2000 },
+  "sourceAuthority": "synthetic-independent-authority",
+  "statementKinds": ["InterceptBeforeDp2", "RetrieveAfterDp2", "Cancellation"],
+  "requirementStates": ["Active", "Cancelled"],
+  "requestResults": ["Recorded", "Duplicate", "Conflict", "Rejected"],
+  "evidenceStates": ["Present", "Absent"],
+  "statementHistory": {
+    "appendOnly": true,
+    "capacity": 256,
+    "ordering": ["peerEpoch", "sourceSequence"],
+    "identity": ["messageId", "payloadHash"],
+    "exhaustionRefusesNewStatements": true
+  },
+  "semantics": {
+    "statementKindNamesRequestedRegimeNotItemPosition": true,
+    "cancellationClosesOnlyReferencedRequirement": true,
+    "cancellationIsCustomsRelease": false,
+    "receiptIsPhysicalExecution": false,
+    "heartbeatIsBusinessFact": false,
+    "completedTransferIsApproval": false,
+    "channelLossClosesRequirement": false,
+    "validityExpiryClosesRequirement": false
+  },
+  "failureVocabulary": [
+    "zero_length_frame",
+    "oversize_frame",
+    "truncated_frame",
+    "invalid_utf8",
+    "malformed_json",
+    "duplicate_property",
+    "unknown_field",
+    "missing_field",
+    "invalid_field",
+    "unsupported_version",
+    "wrong_channel",
+    "unknown_kind",
+    "kind_not_allowed",
+    "payload_hash_mismatch",
+    "authentication_failed",
+    "heartbeat_timeout"
+  ],
+  "claims": [
+    "synthetic independent-control statement, cancellation, and receipt lifecycle",
+    "separate authenticated control and data channel lifecycles",
+    "explicit duplicate, delay, reorder, identity-conflict, and malformed-input outcomes"
+  ],
+  "excludedClaims": [
+    "production independent-control protocol compatibility",
+    "production authentication or transport confidentiality",
+    "customs release or approval",
+    "physical interception, retrieval, or confirmation",
+    "Center Runtime decision composition",
+    "postal destination proposals",
+    "production timing"
+  ]
+}

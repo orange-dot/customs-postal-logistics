@@ -1,0 +1,505 @@
+{
+  "scenarioId": "SIM-017-IndependentControlBoundary",
+  "schemaVersion": "1",
+  "description": "Standalone public conformance for the synthetic independent-control channels. No case contains a Center Runtime, a plant, or a physical outcome.",
+  "profileId": "synthetic-independent-control-v1",
+  "clockMode": "wall",
+  "maxCaseSeconds": 30,
+  "passes": 2,
+  "requiredCoverage": [
+    "pre-dp2-intercept",
+    "post-dp2-retrieval",
+    "cancellation",
+    "non-implication",
+    "authentication",
+    "heartbeat",
+    "one-channel-loss",
+    "reconnect",
+    "duplicate",
+    "delay",
+    "reorder",
+    "malformed-message",
+    "unknown-message",
+    "identity-reuse",
+    "cancellation-race",
+    "fragmentation"
+  ],
+  "expectedInvariants": [
+    "observed-projections-match-the-scenario",
+    "peer-and-probe-requirement-states-agree",
+    "only-an-accepted-cancellation-closes-a-requirement",
+    "one-channel-loss-leaves-the-other-channel-live",
+    "observed-vocabulary-is-closed-and-asserts-no-release",
+    "projections-are-stable-across-passes",
+    "simulator-refuses-production-and-missing-credentials",
+    "every-required-topic-was-executed"
+  ],
+  "cases": [
+    {
+      "caseId": "intercept-before-dp2",
+      "covers": ["pre-dp2-intercept"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "request", "channel": "control", "request": "StatementReceipt", "messageId": "receipt-intercept-1", "body": {"statementId": "intercept-1"}, "expect": "Recorded/receipt_recorded"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "retrieve-after-dp2",
+      "covers": ["post-dp2-retrieval"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "retrieve-1", "statementKind": "RetrieveAfterDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "request", "channel": "control", "request": "StatementReceipt", "messageId": "receipt-retrieve-1", "body": {"statementId": "retrieve-1"}, "expect": "Recorded/receipt_recorded"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"retrieve-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "cancellation-closes-only-its-requirement",
+      "covers": ["cancellation"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "retrieve-1", "statementKind": "RetrieveAfterDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "receive", "count": 3},
+        {"do": "request", "channel": "control", "request": "StatementReceipt", "messageId": "receipt-cancel-1", "body": {"statementId": "cancel-1"}, "expect": "Recorded/receipt_recorded"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled", "retrieve-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "new-requirement-after-cancellation",
+      "covers": ["cancellation"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-2", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 3}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled", "intercept-2": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "invalid-cancellations-refused",
+      "covers": ["cancellation"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-9"}}, "expect": "unknown_requirement"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-2", "statementKind": "Cancellation", "sourceAuthority": "synthetic-other-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "foreign_authority"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-3", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-2", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "cancellation_subject_mismatch"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "receipt-heartbeat-and-transfer-change-nothing",
+      "covers": ["non-implication"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "request", "channel": "control", "request": "StatementReceipt", "messageId": "receipt-intercept-1", "body": {"statementId": "intercept-1"}, "expect": "Recorded/receipt_recorded"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 2}, "expect": "Recorded/transfer_open"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-2", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 2, "evidenceState": "Present", "evidenceReference": "synthetic-evidence-1"}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "TransferStop", "messageId": "stop-transfer-1", "body": {"transferId": "transfer-1"}, "expect": "Recorded/transfer_completed"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Completed"}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "authentication-rejected-per-channel",
+      "covers": ["authentication"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "authentication_failed", "credential": "invalid"},
+        {"do": "connect", "channel": "data", "expect": "authentication_failed", "credential": "invalid"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "control-channel-loss-only",
+      "covers": ["one-channel-loss", "reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 1}, "expect": "Recorded/transfer_open"},
+        {"do": "peer_action", "action": {"kind": "drop_channel", "channel": "control"}, "expect": "accepted"},
+        {"do": "await_end", "channel": "control", "expect": "closed"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "TransferStop", "messageId": "stop-transfer-1", "body": {"transferId": "transfer-1"}, "expect": "Recorded/transfer_completed"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "peer_action", "action": {"kind": "restore_channel", "channel": "control"}, "expect": "accepted"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Completed"}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "data-channel-loss-only",
+      "covers": ["one-channel-loss", "reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 1}, "expect": "Recorded/transfer_open"},
+        {"do": "peer_action", "action": {"kind": "drop_channel", "channel": "data"}, "expect": "accepted"},
+        {"do": "await_end", "channel": "data", "expect": "closed"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"},
+        {"do": "peer_action", "action": {"kind": "restore_channel", "channel": "data"}, "expect": "accepted"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Rejected/transfer_not_open"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-2", "body": {"transferId": "transfer-2", "declaredItems": 1}, "expect": "Recorded/transfer_open"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-2-1", "body": {"transferId": "transfer-2", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "TransferStop", "messageId": "stop-transfer-2", "body": {"transferId": "transfer-2"}, "expect": "Recorded/transfer_completed"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Interrupted", "transfer-2": "Completed"}, "sessionsOpened": {"control": 1, "data": 2}}
+    },
+    {
+      "caseId": "peer-heartbeat-loss",
+      "covers": ["heartbeat", "one-channel-loss"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "silence_heartbeat", "channel": "control"}, "expect": "accepted"},
+        {"do": "await_end", "channel": "control", "expect": "peer_heartbeat_lost"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "peer_action", "action": {"kind": "resume_heartbeat", "channel": "control"}, "expect": "accepted"},
+        {"do": "connect", "channel": "control", "expect": "connected"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "consumer-heartbeat-loss",
+      "covers": ["heartbeat", "one-channel-loss"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "stop_heartbeats", "channel": "control"},
+        {"do": "await_end", "channel": "control", "expect": "peer:heartbeat_timeout"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "connect", "channel": "control", "expect": "connected"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "reconnect-resumes-after-last-applied",
+      "covers": ["reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "disconnect", "channel": "control"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-2", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 2}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled", "intercept-2": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 0}}
+    },
+    {
+      "caseId": "reconnect-replays-full-history",
+      "covers": ["reconnect", "duplicate"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "receive", "count": 2},
+        {"do": "disconnect", "channel": "control"},
+        {"do": "connect", "channel": "control", "expect": "connected", "fromSequence": 0},
+        {"do": "receive", "count": 2}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled"}, "duplicates": 2, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 0}}
+    },
+    {
+      "caseId": "unknown-epoch-has-no-history",
+      "covers": ["reconnect"],
+      "steps": [
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "connect", "channel": "control", "expect": "history_unavailable", "peerEpoch": 9},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "undelivered_statement_known"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 0}}
+    },
+    {
+      "caseId": "duplicate-statement-delivery",
+      "covers": ["duplicate"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "redeliver_statement", "statementId": "intercept-1"}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "redeliver_statement", "statementId": "intercept-1"}, "expect": "accepted"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled"}, "duplicates": 2, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "delayed-statement-is-a-known-gap",
+      "covers": ["delay"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "hold_delivery"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "undelivered_statement_known"},
+        {"do": "peer_action", "action": {"kind": "release_delivery", "order": "forward"}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "cancellation-overtakes-requirement",
+      "covers": ["reorder"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "hold_delivery"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-2", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "release_delivery", "order": "reverse"}, "expect": "accepted"},
+        {"do": "receive", "count": 3}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled", "intercept-2": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "malformed-peer-frame",
+      "covers": ["malformed-message", "reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "corrupt_next_statement", "variant": "malformed_json"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "await_end", "channel": "control", "expect": "rejected:malformed_json"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "unknown-peer-message",
+      "covers": ["unknown-message", "reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "corrupt_next_statement", "variant": "unknown_kind"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "await_end", "channel": "control", "expect": "rejected:unknown_kind"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "altered-peer-payload",
+      "covers": ["malformed-message", "reconnect"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "corrupt_next_statement", "variant": "payload_hash_mismatch"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "await_end", "channel": "control", "expect": "rejected:payload_hash_mismatch"},
+        {"do": "await_heartbeats", "channel": "data", "count": 2, "expect": "current"},
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 2, "data": 1}}
+    },
+    {
+      "caseId": "malformed-consumer-frame",
+      "covers": ["malformed-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "malformed_json"},
+        {"do": "await_end", "channel": "data", "expect": "peer:malformed_json"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "unknown-consumer-message",
+      "covers": ["unknown-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "unknown_kind"},
+        {"do": "await_end", "channel": "data", "expect": "peer:unknown_kind"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "altered-consumer-payload",
+      "covers": ["malformed-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "payload_hash_mismatch"},
+        {"do": "await_end", "channel": "data", "expect": "peer:payload_hash_mismatch"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "oversize-consumer-frame",
+      "covers": ["malformed-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "oversize_frame"},
+        {"do": "await_end", "channel": "data", "expect": "peer:oversize_frame"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "empty-consumer-frame",
+      "covers": ["malformed-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "zero_length_frame"},
+        {"do": "await_end", "channel": "data", "expect": "peer:zero_length_frame"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "consumer-frame-on-wrong-channel",
+      "covers": ["malformed-message"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "send_raw", "channel": "data", "variant": "wrong_channel"},
+        {"do": "await_end", "channel": "data", "expect": "peer:wrong_channel"},
+        {"do": "await_heartbeats", "channel": "control", "count": 2, "expect": "current"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "fragmented-consumer-frame",
+      "covers": ["fragmentation"],
+      "steps": [
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "send_raw", "channel": "data", "variant": "single_byte_fragments"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 1}, "expect": "Recorded/transfer_open"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "TransferStop", "messageId": "stop-transfer-1", "body": {"transferId": "transfer-1"}, "expect": "Recorded/transfer_completed"}
+      ],
+      "expectedProjection": {"requirements": {}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Completed"}, "sessionsOpened": {"control": 0, "data": 1}}
+    },
+    {
+      "caseId": "statement-identity-reused-as-cancellation",
+      "covers": ["identity-reuse"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "emit_identity_reuse", "statementId": "intercept-1"}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 2}}, "expect": "statement_identity_conflict"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 1, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "consumer-identity-reused",
+      "covers": ["identity-reuse", "duplicate"],
+      "steps": [
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 2}, "expect": "Recorded/transfer_open"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Recorded/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Duplicate/snapshot_recorded"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 2, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Conflict/message_identity_reused"},
+        {"do": "request", "channel": "data", "request": "TransferStop", "messageId": "stop-transfer-1", "body": {"transferId": "transfer-1"}, "expect": "Rejected/transfer_count_mismatch"}
+      ],
+      "expectedProjection": {"requirements": {}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Incomplete"}, "sessionsOpened": {"control": 0, "data": 1}}
+    },
+    {
+      "caseId": "transfer-start-rejected",
+      "covers": ["non-implication"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "connect", "channel": "data", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "peer_action", "action": {"kind": "reject_next_transfer"}, "expect": "accepted"},
+        {"do": "request", "channel": "data", "request": "TransferStart", "messageId": "start-transfer-1", "body": {"transferId": "transfer-1", "declaredItems": 1}, "expect": "Rejected/transfer_start_rejected"},
+        {"do": "request", "channel": "data", "request": "ItemSnapshot", "messageId": "snapshot-transfer-1-1", "body": {"transferId": "transfer-1", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "snapshotRevision": 1, "evidenceState": "Absent", "evidenceReference": null}, "expect": "Rejected/transfer_not_open"}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Active"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {"transfer-1": "Rejected"}, "sessionsOpened": {"control": 1, "data": 1}}
+    },
+    {
+      "caseId": "cancellation-races-requirement-delivery",
+      "covers": ["cancellation-race"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "hold_delivery"}, "expect": "accepted"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "concurrently", "steps": [{"do": "peer_action", "action": {"kind": "release_delivery", "order": "forward"}, "expect": "accepted"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"}]},
+        {"do": "receive", "count": 2}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "cancellation-races-receipt",
+      "covers": ["cancellation-race"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "receive", "count": 1},
+        {"do": "concurrently", "steps": [{"do": "request", "channel": "control", "request": "StatementReceipt", "messageId": "receipt-intercept-1", "body": {"statementId": "intercept-1"}, "expect": "Recorded/receipt_recorded"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"}]},
+        {"do": "receive", "count": 1}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    },
+    {
+      "caseId": "concurrent-cancellations-have-one-winner",
+      "covers": ["cancellation-race"],
+      "steps": [
+        {"do": "connect", "channel": "control", "expect": "connected"},
+        {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "intercept-1", "statementKind": "InterceptBeforeDp2", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1}}, "expect": "accepted"},
+        {"do": "concurrently", "steps": [{"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-1", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "accepted"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-2", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "already_cancelled"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-3", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "already_cancelled"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-4", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "already_cancelled"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-5", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "already_cancelled"}, {"do": "peer_action", "action": {"kind": "issue_statement", "statement": {"statementId": "cancel-6", "statementKind": "Cancellation", "sourceAuthority": "synthetic-independent-authority", "handlingCaseId": "synthetic-case-1", "transitId": "synthetic-transit-1", "evidenceVersion": 1, "cancelsStatementId": "intercept-1"}}, "expect": "already_cancelled"}]},
+        {"do": "receive", "count": 2}
+      ],
+      "expectedProjection": {"requirements": {"intercept-1": "Cancelled"}, "duplicates": 0, "identityConflicts": 0, "sequenceGapOpen": false, "transfers": {}, "sessionsOpened": {"control": 1, "data": 0}}
+    }
+  ]
+}
