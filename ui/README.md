@@ -10,6 +10,9 @@ bundle.
 Anyone who can reach the proxy can control the simulation, so keep it on
 loopback.
 
+The console can advance simulation time, but it cannot pause it or change its
+speed: the plant control API has no such commands yet.
+
 ## Development
 
 With Center Runtime on `127.0.0.1:18081` and the plant on `127.0.0.1:18080`,
