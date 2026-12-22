@@ -238,3 +238,10 @@ proprietary schemas must not be committed.
 
 If any credential found in historical material could still be valid, it must
 be rotated or revoked outside this repository.
+
+## License
+
+This repository and its original contents are licensed under the
+[GNU Affero General Public License version 3 only](LICENSE)
+(`AGPL-3.0-only`). Third-party dependencies and referenced external material
+remain subject to their respective licences.
