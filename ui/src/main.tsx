@@ -8,21 +8,23 @@ type RuntimeState = { status?: string; state?: { stateKind?: string; nextCommand
 type PlantState = { state?: { motorActual?: boolean; connected?: boolean; quality?: string; emergencyStop?: boolean; jam?: boolean; restartCount?: number; connectionEpoch?: number; nowMs?: number; items?: Record<string, number> } };
 type TimelineEvent = { component?: string; kind?: string; correlationId?: string; sourceTime?: string };
 type Evidence = { name: string; bytes: number };
-const api = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+// Both prefixes are served by the same-origin proxy, which adds the control token.
+const api = '/api';
+const plantApi = '/plant';
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchInterval: 5000 } } });
-async function getJson<T>(path: string): Promise<T> { const response = await fetch(`${api}${path}`); if (!response.ok) throw new Error(`${response.status} ${response.statusText}`); return response.json(); }
+async function getJson<T>(url: string): Promise<T> { const response = await fetch(url); if (!response.ok) throw new Error(`${response.status} ${response.statusText}`); return response.json(); }
 
 function App() {
-  const health = useQuery({ queryKey: ['health'], queryFn: () => getJson<Health>('/health/ready') });
-  const runtime = useQuery({ queryKey: ['state'], queryFn: () => getJson<RuntimeState>('/simulation/v1/state') });
-  const plant = useQuery({ queryKey: ['plant'], queryFn: () => getJson<PlantState>('/plant/health/ready') });
-  const timeline = useQuery({ queryKey: ['timeline'], queryFn: () => getJson<TimelineEvent[]>('/simulation/v1/timeline?limit=25') });
-  const evidence = useQuery({ queryKey: ['evidence'], queryFn: () => getJson<Evidence[]>('/simulation/v1/evidence') });
+  const health = useQuery({ queryKey: ['health'], queryFn: () => getJson<Health>(`${api}/health/ready`) });
+  const runtime = useQuery({ queryKey: ['state'], queryFn: () => getJson<RuntimeState>(`${api}/simulation/v1/state`) });
+  const plant = useQuery({ queryKey: ['plant'], queryFn: () => getJson<PlantState>(`${plantApi}/health/ready`) });
+  const timeline = useQuery({ queryKey: ['timeline'], queryFn: () => getJson<TimelineEvent[]>(`${api}/simulation/v1/timeline?limit=25`) });
+  const evidence = useQuery({ queryKey: ['evidence'], queryFn: () => getJson<Evidence[]>(`${api}/simulation/v1/evidence`) });
   const cache = useQueryClient();
   const [movement, setMovement] = React.useState('SIM-013-item'); const [notice, setNotice] = React.useState(''); const [selected, setSelected] = React.useState(''); const [paused, setPaused] = React.useState(false); const [speed, setSpeed] = React.useState(1);
   const action = useMutation({ mutationFn: async ({ path, body }: { path: string; body: unknown }) => { const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`); return data; }, onSuccess: (_, value) => { setNotice(`Accepted · ${value.path}`); ['timeline', 'state', 'plant'].forEach(key => cache.invalidateQueries({ queryKey: [key] })); }, onError: error => setNotice(`Blocked · ${(error as Error).message}`) });
-  const send = (kind: string, body: Record<string, unknown> = {}) => action.mutate({ path: '/plant/v1/actions', body: { kind, ...body } });
-  const submit = () => action.mutate({ path: '/api/simulation/v1/movements', body: { intentId: `ui-${Date.now()}`, transitId: movement, destination: 'normal', correlationId: `ui-${Date.now()}` } });
+  const send = (kind: string, body: Record<string, unknown> = {}) => action.mutate({ path: `${plantApi}/v1/actions`, body: { kind, ...body } });
+  const submit = () => action.mutate({ path: `${api}/simulation/v1/movements`, body: { intentId: `ui-${Date.now()}`, transitId: movement, destination: 'normal', correlationId: `ui-${Date.now()}` } });
   const state = plant.data?.state; const active = runtime.data?.state?.activeIntent?.transitId?.value; const lineReady = health.data?.status === 'ready' && runtime.data?.state?.stateKind === 'ready';
   return <div className="shell"><aside className="rail"><div className="brand"><span className="brand-mark">C</span><span>CPL<span className="muted"> / OPS</span></span></div><nav><a className="active">Live line</a><a href="#timeline">Run timeline</a><a href="#evidence">Evidence</a></nav><div className="rail-foot">SIMULATION<br /><span>slice1-baseline</span></div></aside><main>
     <header><div><p className="eyebrow">Centre operations</p><h1>Physical truth, in view.</h1><p className="lede">Conveyor state and confirmed movement for the active simulation lane.</p></div><div className={`status ${lineReady ? 'ok' : 'warn'}`}><i />{lineReady ? 'Line ready' : 'Line reconciling'}</div></header>

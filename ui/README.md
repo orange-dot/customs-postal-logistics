@@ -2,11 +2,35 @@
 
 Small React/TypeScript operator console for the Center Runtime simulation API.
 
+The browser calls only same-origin paths. A proxy forwards `/api` to Center
+Runtime and adds the simulation control token, and forwards `/plant` to the
+plant control API. The token stays on the proxy and never enters the browser
+bundle.
+
+Anyone who can reach the proxy can control the simulation, so keep it on
+loopback.
+
+## Development
+
+With Center Runtime on `127.0.0.1:18081` and the plant on `127.0.0.1:18080`,
+start Vite with the token Center Runtime was started with:
+
 ```bash
-npm install
-VITE_API_BASE_URL=http://127.0.0.1:18081 npm run dev
+npm ci
+CPL_SIMULATION_CONTROL_TOKEN="$TOKEN" npm run dev
 ```
 
-The default API base is `/api`, intended for a same-origin reverse proxy. Keep
-the simulation control token on that proxy or backend; do not put it in the
-browser bundle.
+## Container
+
+```bash
+npm ci && npm run build
+podman build --tag localhost/cpl-operations-console .
+CPL_SIMULATION_CONTROL_TOKEN="$TOKEN" podman run --rm \
+  --publish 127.0.0.1:8080:8080 \
+  --env CPL_SIMULATION_CONTROL_TOKEN \
+  --env CPL_CENTER_URL=http://host.containers.internal:18081 \
+  --env CPL_PLANT_URL=http://host.containers.internal:18080 \
+  localhost/cpl-operations-console
+```
+
+Nginx does not start if the token is missing.
