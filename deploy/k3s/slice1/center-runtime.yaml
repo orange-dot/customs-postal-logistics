@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slice1-center-runtime
+  labels:
+    app.kubernetes.io/name: slice1-center-runtime
+    app.kubernetes.io/part-of: customs-postal-logistics
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: slice1-center-runtime
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: slice1-center-runtime
+        app.kubernetes.io/part-of: customs-postal-logistics
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: center-runtime
+          image: localhost/cpl-slice1-center:rc1
+          imagePullPolicy: Never
+          env:
+            - name: CPL_ENVIRONMENT
+              value: simulation
+            - name: CPL_CENTER_PROFILE
+              value: synthetic-conveyor-v1
+            - name: CPL_MODBUS_HOST
+              value: slice1-plant
+            - name: CPL_MODBUS_PORT
+              value: "1502"
+            - name: CPL_MODBUS_UNIT_ID
+              value: "1"
+            - name: CPL_OPERATION_TIMEOUT_MS
+              value: "200"
+            - name: CPL_LISTEN_URL
+              value: http://0.0.0.0:18081
+            - name: CPL_SIMULATION_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: slice1-control
+                  key: token
+            - name: CPL_ALLOW_NON_LOOPBACK_SIMULATION
+              value: "true"
+            - name: CPL_COMPONENT_ARTIFACTS
+              value: /artifacts/components/center
+            - name: CPL_SIMULATION_RUN_ID
+              value: slice1-k3s
+          ports:
+            - name: http
+              containerPort: 18081
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: artifacts
+              mountPath: /artifacts
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 512Mi
+      volumes:
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: cpl-slice1-artifacts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: slice1-center-runtime
+  labels:
+    app.kubernetes.io/name: slice1-center-runtime
+    app.kubernetes.io/part-of: customs-postal-logistics
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: slice1-center-runtime
+  ports:
+    - name: http
+      port: 18081
+      targetPort: http

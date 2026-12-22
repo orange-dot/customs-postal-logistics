@@ -1,0 +1,95 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: slice1-coordinator
+  labels:
+    app.kubernetes.io/name: slice1-coordinator
+    app.kubernetes.io/part-of: customs-postal-logistics
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 90
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: slice1-coordinator
+        app.kubernetes.io/part-of: customs-postal-logistics
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-services
+          image: localhost/cpl-slice1-center:rc1
+          imagePullPolicy: Never
+          command: ["/bin/sh", "-c"]
+          args:
+            - >-
+              until wget -q -O- http://slice1-plant:18080/health/ready >/dev/null &&
+              wget -q -O- http://slice1-center-runtime:18081/health/ready >/dev/null;
+              do sleep 1; done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+      containers:
+        - name: coordinator
+          image: localhost/cpl-slice1-center:rc1
+          imagePullPolicy: Never
+          command: ["/app/coordinator/Slice1Acceptance"]
+          args:
+            - --mode
+            - docker
+            - --scenario
+            - /scenario/SIM-013-modbus-reconnect-stale-state.json
+            - --artifacts
+            - /artifacts
+            - --run-id
+            - slice1-k3s
+            - --center-url
+            - http://slice1-center-runtime:18081
+            - --plant-control-url
+            - http://slice1-plant:18080
+          env:
+            - name: CPL_SIMULATION_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: slice1-control
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: scenario
+              mountPath: /scenario
+              readOnly: true
+            - name: artifacts
+              mountPath: /artifacts
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: scenario
+          configMap:
+            name: slice1-scenario
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: cpl-slice1-artifacts

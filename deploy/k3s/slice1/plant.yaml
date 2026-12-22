@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slice1-plant
+  labels:
+    app.kubernetes.io/name: slice1-plant
+    app.kubernetes.io/part-of: customs-postal-logistics
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: slice1-plant
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: slice1-plant
+        app.kubernetes.io/part-of: customs-postal-logistics
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: plant
+          image: localhost/cpl-slice1-simulator:rc1
+          imagePullPolicy: Never
+          args:
+            - --profile
+            - /contracts/synthetic-conveyor-v1.json
+            - --scenario
+            - /scenario/SIM-013-modbus-reconnect-stale-state.json
+            - --run-id
+            - slice1-k3s
+            - --artifacts
+            - /artifacts/components/plant
+            - --modbus-address
+            - 0.0.0.0:1502
+            - --control-address
+            - 0.0.0.0:18080
+            - --environment
+            - simulation
+            - --lane
+            - k3s-centre-protocol
+          ports:
+            - name: modbus
+              containerPort: 1502
+            - name: control
+              containerPort: 18080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: contracts
+              mountPath: /contracts
+              readOnly: true
+            - name: scenario
+              mountPath: /scenario
+              readOnly: true
+            - name: artifacts
+              mountPath: /artifacts
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: control
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: control
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: contracts
+          configMap:
+            name: slice1-contracts
+        - name: scenario
+          configMap:
+            name: slice1-plant-scenario
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: cpl-slice1-artifacts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: slice1-plant
+  labels:
+    app.kubernetes.io/name: slice1-plant
+    app.kubernetes.io/part-of: customs-postal-logistics
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: slice1-plant
+  ports:
+    - name: modbus
+      port: 1502
+      targetPort: modbus
+    - name: control
+      port: 18080
+      targetPort: control
