@@ -1,6 +1,6 @@
 # Implementation Slice 6 — Independent Control
 
-Status: In progress — Gate C defined; Gates S, R, and A not closed (2026-12-22)
+Status: Gates C and S closed; Gates R and A not started (2026-12-22)
 
 This slice implements [ADR 0026](../adrs/0026-compose-independent-control-statements.md)
 and [ADR 0027](../adrs/0027-use-position-aware-interception-and-retrieval.md)
