@@ -74,9 +74,10 @@ They are new successor decisions rather than copied predecessor ADRs.
 | [ADR 0044](adrs/0044-correlate-postal-controller-and-plant-handoff.md) | Accepted | Separates postal recognition, controller progress, and physical truth; linearizes restriction races in the line mailbox; and correlates Postal TCP operations with Modbus v3 readback. |
 | [ADR 0045](adrs/0045-deploy-local-sort-plans-through-the-migrator.md) | Accepted | Makes canonical local sort plans append-only PostgreSQL deployment inputs with pinned provenance and dispatch-time revalidation, while leaving SQ-005 exchange out of scope. |
 | [ADR 0046](adrs/0046-govern-configuration-as-versioned-operational-releases.md) | Accepted | Governs operator, jurisdiction, centre, and equipment variation as typed artifacts resolved into immutable operational releases with validation, behavioural comparison, approval, local activation, pinning, revocation, and execution provenance. It extends the existing bounded vocabulary and does not introduce a general-purpose workflow engine. |
+| [ADR 0047](adrs/0047-use-supported-net-11-release.md) | Accepted | Replaces ADR 0003's preview SDK and language selection with the supported .NET 11 release, and sets the rule for servicing updates and patched Alpine packages. |
 
-All ADRs from 0001 through 0046 are closed and accepted. The partial
-supersessions above leave every other clause of ADRs 0015, 0019, 0024, 0034,
+All ADRs from 0001 through 0047 are closed and accepted. The partial
+supersessions above leave every other clause of ADRs 0003, 0015, 0019, 0024, 0034,
 0035, and 0037 in force.
 
 ## Review finding resolution

@@ -17,8 +17,8 @@ from source_provenance import git_commit, is_dirty, source_tree_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMULATOR = ROOT / "simulator"
-DOTNET_VERSION = "11.0.100-preview.7.26381.103"
-GO_VERSION = "go1.26.8"
+DOTNET_VERSION = "11.0.101"
+GO_VERSION = "go1.26.12"
 GOVULNCHECK_VERSION = "v1.7.0"
 
 

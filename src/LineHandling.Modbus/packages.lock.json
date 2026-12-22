@@ -14,19 +14,6 @@
           "LineHandling.Contracts": "[1.0.0, )"
         }
       },
-      "postalsorting.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "Shared.Contracts": "[1.0.0, )"
-        }
-      },
-      "postalsorting.runtime": {
-        "type": "Project",
-        "dependencies": {
-          "PostalSorting.Contracts": "[1.0.0, )",
-          "Shared.Contracts": "[1.0.0, )"
-        }
-      },
       "shared.contracts": {
         "type": "Project"
       }

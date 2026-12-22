@@ -80,7 +80,7 @@ below. See [Configuration-driven integration](docs/configuration-driven-integrat
 
 The inherited Slice 1 proposals, their review, and the multi-centre and
 governed-configuration expansion decisions are closed as one coherent
-baseline. ADR 0001 through ADR 0046 are accepted; no architecture proposal
+baseline. ADR 0001 through ADR 0047 are accepted; no architecture proposal
 remains implicitly open:
 
 - [Architecture overview](docs/architecture.md)
@@ -108,7 +108,7 @@ Network Core behaviour.
 The non-production plant, independent probe, and simulator evidence tools are
 implemented in the separately pinned Go module under `simulator/`. Product
 contracts, the functional line-control core, object-oriented I/O shell, host,
-and Modbus adapter use the pinned .NET 11 preview toolchain.
+and Modbus adapter use the pinned .NET 11 toolchain.
 
 The bounded x-ray work is implemented through a product-ready milestone; it is
 not a separate Slice 3.
@@ -183,7 +183,7 @@ Run the product-side x-ray contract, correlation, and adapter checks with:
 dotnet run --project tests/XrayChecks/XrayChecks.csproj
 ```
 
-The standalone gate requires the pinned .NET SDK, Go 1.26.8, and Podman
+The standalone gate requires the pinned .NET SDK, Go 1.26.12, and Podman
 Compose. If Go is not on `PATH`, pass its executable with `--go /path/to/go`
 or set `SIMULATOR_GO`.
 
@@ -196,7 +196,7 @@ python3 scripts/run_slice.py --slice 1
 This command runs two deterministic virtual-time replays and one real Modbus
 TCP lane under Podman Compose, validates every evidence bundle, compares the
 domain outcomes, and rejects production use of the synthetic profile. When a
-host Go executable is absent, it extracts the pinned Go 1.26.8 toolchain from
+host Go executable is absent, it extracts the pinned Go 1.26.12 toolchain from
 the Podman image into a temporary directory for `test`, race, and vet checks.
 The reviewed passing execution is `slice1-gate-20260810T210633Z`; its ignored
 summary is under `artifacts/slice1-gate/`.

@@ -33,14 +33,14 @@ jobs:
       - name: Install pinned .NET SDK
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
-          dotnet-version: 11.0.100-preview.7.26381.103
+          dotnet-version: 11.0.101
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
       - name: Install pinned Go toolchain
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version: 1.26.8
+          go-version: 1.26.12
           cache: true
           cache-dependency-path: simulator/go.sum
 
