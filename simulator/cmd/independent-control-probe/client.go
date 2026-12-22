@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -91,9 +92,16 @@ func readFrame(reader io.Reader, contract contract, channel string) (envelope, s
 	if _, err := io.ReadFull(reader, content); err != nil {
 		return envelope{}, "", err
 	}
+	if code := exactProperties(content, envelopeProperties); code != "" {
+		return envelope{}, code, nil
+	}
 	var received envelope
 	if err := json.Unmarshal(content, &received); err != nil {
 		return envelope{}, "malformed_json", nil
+	}
+	sourceTime, err := time.Parse(sourceTimeLayout, received.SourceTime)
+	if err != nil || sourceTime.Format(sourceTimeLayout) != received.SourceTime || received.MessageID == "" {
+		return envelope{}, "invalid_field", nil
 	}
 	digest := sha256.Sum256(received.Body)
 	switch {
@@ -106,7 +114,57 @@ func readFrame(reader io.Reader, contract contract, channel string) (envelope, s
 	case hex.EncodeToString(digest[:]) != received.PayloadHash:
 		return envelope{}, "payload_hash_mismatch", nil
 	}
-	return received, "", nil
+	return received, exactProperties(received.Body, bodyProperties[received.MessageKind]), nil
+}
+
+var envelopeProperties = []string{
+	"contractVersion", "channel", "messageKind", "messageId", "inResponseTo",
+	"peerEpoch", "sourceSequence", "sourceTime", "payloadHash", "body",
+}
+
+var bodyProperties = map[string][]string{
+	"Challenge":     {"peerNonce", "peerProof"},
+	"Authenticated": {"sessionId", "heartbeatIntervalMs", "heartbeatTimeoutMs"},
+	"Heartbeat":     {},
+	"ControlStatement": {
+		"statementId", "statementKind", "sourceAuthority", "handlingCaseId", "transitId",
+		"evidenceVersion", "actionTime", "validFrom", "validUntil", "cancelsStatementId",
+	},
+	"HistoryUnavailable": {"detail"},
+	"RequestOutcome":     {"result", "detail", "originalResult"},
+	"ProtocolError":      {"code"},
+}
+
+// exactProperties requires one flat object with each expected property once.
+// Decoding into a struct would hide missing, repeated, and extra properties.
+func exactProperties(content []byte, expected []string) string {
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	if opening, err := decoder.Token(); err != nil || opening != json.Delim('{') {
+		return "malformed_json"
+	}
+	var names []string
+	for decoder.More() {
+		name, err := decoder.Token()
+		if err != nil {
+			return "malformed_json"
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return "malformed_json"
+		}
+		names = append(names, fmt.Sprint(name))
+	}
+	if _, err := decoder.Token(); err != nil {
+		return "malformed_json"
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return "malformed_json"
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, slices.Sorted(slices.Values(expected))) {
+		return "property_set_mismatch"
+	}
+	return ""
 }
 
 func proof(key []byte, contract contract, role, channel, consumerNonce, peerNonce string) string {
@@ -173,8 +231,11 @@ func (client *client) authenticate(key []byte) (string, error) {
 
 func (client *client) handshakeReply(kind string, body any) (string, error) {
 	received, code, err := readFrame(client.reader, client.contract, client.channel)
-	if err != nil || code != "" {
-		return "", fmt.Errorf("handshake reply: code=%q err=%w", code, err)
+	if err != nil {
+		return "", fmt.Errorf("handshake reply: %w", err)
+	}
+	if code != "" {
+		return "", fmt.Errorf("handshake reply rejected: %s", code)
 	}
 	if received.MessageKind == "ProtocolError" {
 		return errorCode(received), nil
