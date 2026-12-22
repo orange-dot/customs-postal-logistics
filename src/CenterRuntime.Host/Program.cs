@@ -85,12 +85,7 @@ if (profile.Environment == CenterEnvironment.Simulation)
         return Results.Ok(lines.Select(line => JsonSerializer.Deserialize<JsonElement>(line)));
     });
     simulation.MapGet("/v1/evidence", (CenterProfile currentProfile) =>
-    {
-        var componentDirectory = Path.GetDirectoryName(currentProfile.ComponentTimelinePath);
-        var directory = componentDirectory is null ? null : Directory.GetParent(componentDirectory)?.Parent?.FullName;
-        if (directory is null || !Directory.Exists(directory)) return Results.Ok(Array.Empty<object>());
-        return Results.Ok(Directory.EnumerateFiles(directory).Select(path => new { name = Path.GetFileName(path), bytes = new FileInfo(path).Length }));
-    });
+        Results.Ok(SimulationEvidence.List(currentProfile.ComponentTimelinePath)));
     simulation.MapPost("/v1/movements", (
         MovementIntentRequest request,
         ILineHandlingPort lineHandling,
