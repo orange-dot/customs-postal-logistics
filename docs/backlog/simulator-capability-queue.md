@@ -25,8 +25,13 @@ Only the registration batch/read subset of `SQ-004` is implemented by Slice
 4; the broader decision-peer fault and lifecycle matrix remains queued.
 Postal Equipment v1 is the Slice 5 real-time boundary for recognition and
 prepare/clear operations. It is deliberately distinct from the bulk-exchange
-surface below. The whole `SQ-005` capability remains queued. `SQ-003` also
-remains queued.
+surface below. The whole `SQ-005` capability remains queued.
+
+A bounded `SQ-003` subset is simulator ready through the
+[Slice 6 backlog](implementation-slice-6-independent-control.md): pre-DP2
+intercept, post-DP2 retrieval, and cancellation over separate control and data
+channels. That backlog lists every deferred `SQ-003` behaviour. No product
+consumer exists yet.
 
 ## Capability map
 

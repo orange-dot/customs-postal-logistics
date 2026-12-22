@@ -177,11 +177,33 @@ def main() -> int:
     if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != golden.get("checksum"):
         errors.append("sort-plan golden checksum does not match its canonical UTF-8 projection")
 
+    independent = json.loads(
+        (ROOT / "contracts/simulation/synthetic-independent-control-v1.json").read_text(encoding="utf-8")
+    )
+    independent_go = (ROOT / "simulator/internal/independentprotocol/protocol.go").read_text(encoding="utf-8")
+    independent_terms = {
+        independent["contractVersion"],
+        *independent["statementKinds"],
+        *independent["requestResults"],
+        *independent["evidenceStates"],
+        *(kind for channel in independent["channels"].values() for kinds in channel.values() for kind in kinds),
+    }
+    go_constants = set(re.findall(r'^\t(?:ContractVersion|(?:Kind|Statement|Result|Evidence)\w+)\s*= "([^"]+)"$', independent_go, re.MULTILINE))
+    if go_constants != independent_terms:
+        errors.append(f"independent-control vocabulary drifted: {sorted(go_constants ^ independent_terms)}")
+    if independent["frame"]["maximumBodyBytes"] != 65536 or "MaximumBodyBytes = 64 * 1024" not in independent_go:
+        errors.append("independent-control frame bound drifted")
+    independent_schema = json.loads(
+        (ROOT / "contracts/simulation/schema/independent-control-scenario-v1.schema.json").read_text(encoding="utf-8")
+    )
+    if independent_schema["$defs"]["statement"]["properties"]["statementKind"]["enum"] != independent["statementKinds"]:
+        errors.append("independent-control scenario schema drifted from the statement vocabulary")
+
     if errors:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("Contract drift check passed: Slice 1, Slice 4, and Slice 5 profiles, adapters, scenarios, plans, and shared identities agree.")
+    print("Contract drift check passed: Slice 1, Slice 4, Slice 5, and Slice 6 profiles, adapters, scenarios, plans, and shared identities agree.")
     return 0
 
 

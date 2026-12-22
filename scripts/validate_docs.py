@@ -19,6 +19,7 @@ SLICE_1_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-1.md"
 SLICE_2_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-2-xray.md"
 SLICE_4_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-4-integrated-import-line.md"
 SLICE_5_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-5-postal-sorting.md"
+SLICE_6_BACKLOG = ROOT / "docs" / "backlog" / "implementation-slice-6-independent-control.md"
 SIMULATOR_QUEUE = ROOT / "docs" / "backlog" / "simulator-capability-queue.md"
 ACCEPTED_ADR_NUMBERS = tuple(range(1, 48))
 SIMULATION_ADR_NUMBERS = tuple(range(33, 47))
@@ -452,6 +453,50 @@ def validate_slice_5_backlog(errors: list[str]) -> None:
             )
 
 
+def validate_slice_6_backlog(errors: list[str]) -> None:
+    try:
+        text = SLICE_6_BACKLOG.read_text(encoding="utf-8")
+    except OSError as error:
+        errors.append(f"docs/backlog/implementation-slice-6-independent-control.md: {error}")
+        return
+
+    for required in (
+        "Status: Gates C and S closed; Gates R and A not started",
+        "ADR 0026",
+        "ADR 0027",
+        "ADR 0040",
+        "SQ-003",
+        "SIM-017",
+        "## Deferred `SQ-003` behaviour",
+        "python3 scripts/run_independent_control_simulator_gate.py",
+        "artifacts/simulation/<SimulationRunId>/",
+    ):
+        if required not in text:
+            errors.append(
+                "docs/backlog/implementation-slice-6-independent-control.md: "
+                f"missing required contract text {required!r}"
+            )
+
+    for relative in (
+        "contracts/simulation/synthetic-independent-control-v1.json",
+        "contracts/simulation/schema/independent-control-scenario-v1.schema.json",
+        "scenarios/independent-control/SIM-017-independent-control-boundary.json",
+        "scripts/run_independent_control_simulator_gate.py",
+        "simulator/cmd/independentcontrold/main.go",
+        "simulator/cmd/independent-control-probe/main.go",
+    ):
+        if not (ROOT / relative).is_file():
+            errors.append(f"Slice 6 Gate S references missing {relative}")
+
+    readme = README.read_text(encoding="utf-8")
+    expected_link = (
+        "[Implementation Slice 6 independent control]"
+        "(docs/backlog/implementation-slice-6-independent-control.md)"
+    )
+    if expected_link not in readme:
+        errors.append("README.md: implementation Slice 6 backlog is not linked")
+
+
 def normalize_title(title: str) -> str:
     return " ".join(title.split()).casefold()
 
@@ -467,6 +512,7 @@ def main() -> int:
     validate_slice_2_backlog(errors)
     validate_slice_4_backlog(errors)
     validate_slice_5_backlog(errors)
+    validate_slice_6_backlog(errors)
 
     if errors:
         for error in errors:

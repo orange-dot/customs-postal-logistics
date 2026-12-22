@@ -90,6 +90,7 @@ remains implicitly open:
 - [Implementation Slice 2 x-ray backlog](docs/backlog/implementation-slice-2-xray.md)
 - [Implementation Slice 4 integrated import line](docs/backlog/implementation-slice-4-integrated-import-line.md)
 - [Implementation Slice 5 physically confirmed postal sorting](docs/backlog/implementation-slice-5-postal-sorting.md)
+- [Implementation Slice 6 independent control](docs/backlog/implementation-slice-6-independent-control.md)
 - [Simulator capability queue](docs/backlog/simulator-capability-queue.md)
 - [ADR closure and review resolution](docs/adr-closure.md)
 - [ADR index](docs/adrs/index.md)
@@ -151,6 +152,19 @@ normal projection with durable PostgreSQL truth from a real Compose lane. It
 does not implement `SQ-005` bulk exchange, EDI, Independent Control, retrieval
 execution, dispatch, inter-centre custody, production compatibility, or
 hardware safety.
+
+Slice 6 starts Independent Control simulator first. Its synthetic peer and
+independent probe cover a bounded `SQ-003` subset: a pre-DP2 intercept
+requirement, a post-DP2 retrieval requirement, and cancellation over separate
+authenticated control and data channels. They run without Center Runtime:
+
+```bash
+python3 scripts/run_independent_control_simulator_gate.py
+```
+
+No product component consumes these statements yet. The gate does not claim
+decision composition, customs release, physical interception or retrieval, or
+production protocol compatibility.
 
 Validate the closed baseline with:
 

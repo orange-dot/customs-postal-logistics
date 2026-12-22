@@ -25,8 +25,9 @@ Matrix peers and product adapters also exist through their product-ready
 milestone. Slice 4 owns the integrated x-ray/customs Gate A and retains the
 standalone x-ray run as a prerequisite. Slice 5 implements the bounded Postal
 Equipment v1 and integrated Modbus v3 path through physically confirmed local
-sorting. The remaining emulator catalogue,
-Kubernetes profile, and web console do not yet exist.
+sorting. Slice 6 adds the standalone independent-control peer for a bounded
+`SQ-003` subset; no product component consumes it yet. The remaining emulator
+catalogue, Kubernetes profile, and web console do not yet exist.
 
 ## Purpose
 
@@ -256,6 +257,7 @@ Private real-world fixtures and protocol captures never enter a public bundle.
 | `SIM-014 XraySerialFramingFaults` | Both public RS-232 and RS-485 profiles preserve correlation and fail closed on partial, corrupt, late, or missing frames |
 | `SIM-015 MatrixTcpStreamFaults` | Arbitrary TCP segmentation, coalescing, duplicate input, reconnect, and uncorrelated messages preserve deterministic processing |
 | `SIM-016 IntegratedImportRelease` | DP1 batch resolution, plant/serial x-ray handoff, append-only Customs release, DP2 decision, and physical released-handoff confirmation remain separate recoverable facts |
+| `SIM-017 IndependentControlBoundary` | Standalone intercept, retrieval, and cancellation statements over separate authenticated channels survive loss, duplication, delay, reorder, malformed input, identity reuse, and races; no receipt, heartbeat, transfer, or cancellation becomes release or physical execution |
 
 ## Current implementation status
 
@@ -323,3 +325,16 @@ The evidence does not implement or claim `SQ-005` bulk exchange, EDI,
 Independent Control, retrieval execution, dispatch, or inter-centre custody.
 No current gate claims cross-artifact operational-release activation,
 behavioural-diff reporting, or shadow evaluation.
+
+The standalone Slice 6 independent-control peer and its independent probe
+execute `SIM-017` with local processes only:
+
+```bash
+python3 scripts/run_independent_control_simulator_gate.py
+```
+
+That gate closes simulator readiness for the bounded `SQ-003` subset named in
+the [Slice 6 backlog](backlog/implementation-slice-6-independent-control.md).
+`SIM-003`, `SIM-004`, and `SIM-006` stay reserved for integrated runs in which
+the real Center Runtime composes the statements and the plant confirms the
+physical result. None of them has been executed.

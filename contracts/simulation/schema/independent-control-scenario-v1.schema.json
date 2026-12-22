@@ -1,0 +1,627 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:customs-postal-logistics:independent-control-scenario:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenarioId",
+    "schemaVersion",
+    "description",
+    "profileId",
+    "clockMode",
+    "maxCaseSeconds",
+    "passes",
+    "requiredCoverage",
+    "expectedInvariants",
+    "cases"
+  ],
+  "properties": {
+    "scenarioId": {
+      "const": "SIM-017-IndependentControlBoundary"
+    },
+    "schemaVersion": {
+      "const": "1"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profileId": {
+      "const": "synthetic-independent-control-v1"
+    },
+    "clockMode": {
+      "const": "wall"
+    },
+    "maxCaseSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "passes": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 5
+    },
+    "requiredCoverage": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/topic"
+      }
+    },
+    "expectedInvariants": {
+      "const": [
+        "observed-projections-match-the-scenario",
+        "peer-and-probe-requirement-states-agree",
+        "only-an-accepted-cancellation-closes-a-requirement",
+        "one-channel-loss-leaves-the-other-channel-live",
+        "observed-vocabulary-is-closed-and-asserts-no-release",
+        "projections-are-stable-across-passes",
+        "simulator-refuses-production-and-missing-credentials",
+        "every-required-topic-was-executed"
+      ]
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "topic": {
+      "enum": [
+        "pre-dp2-intercept",
+        "post-dp2-retrieval",
+        "cancellation",
+        "non-implication",
+        "authentication",
+        "heartbeat",
+        "one-channel-loss",
+        "reconnect",
+        "duplicate",
+        "delay",
+        "reorder",
+        "malformed-message",
+        "unknown-message",
+        "identity-reuse",
+        "cancellation-race",
+        "fragmentation"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caseId",
+        "covers",
+        "steps",
+        "expectedProjection"
+      ],
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/topic"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "expectedProjection": {
+          "$ref": "#/$defs/projection"
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirements",
+        "duplicates",
+        "identityConflicts",
+        "sequenceGapOpen",
+        "transfers",
+        "sessionsOpened"
+      ],
+      "properties": {
+        "requirements": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Active",
+              "Cancelled"
+            ]
+          }
+        },
+        "duplicates": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identityConflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sequenceGapOpen": {
+          "type": "boolean"
+        },
+        "transfers": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Open",
+              "Completed",
+              "Rejected",
+              "Incomplete",
+              "Interrupted"
+            ]
+          }
+        },
+        "sessionsOpened": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "control",
+            "data"
+          ],
+          "properties": {
+            "control": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "data": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "statement"
+          ],
+          "properties": {
+            "kind": {
+              "const": "issue_statement"
+            },
+            "statement": {
+              "$ref": "#/$defs/statement"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "hold_delivery",
+                "reject_next_transfer"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "release_delivery"
+            },
+            "order": {
+              "enum": [
+                "forward",
+                "reverse"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "statementId"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "redeliver_statement",
+                "emit_identity_reuse"
+              ]
+            },
+            "statementId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "variant"
+          ],
+          "properties": {
+            "kind": {
+              "const": "corrupt_next_statement"
+            },
+            "variant": {
+              "enum": [
+                "malformed_json",
+                "unknown_kind",
+                "payload_hash_mismatch"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "channel"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "drop_channel",
+                "restore_channel",
+                "silence_heartbeat",
+                "resume_heartbeat"
+              ]
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statementId",
+        "statementKind",
+        "sourceAuthority",
+        "handlingCaseId",
+        "transitId",
+        "evidenceVersion"
+      ],
+      "properties": {
+        "statementId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "statementKind": {
+          "enum": [
+            "InterceptBeforeDp2",
+            "RetrieveAfterDp2",
+            "Cancellation"
+          ]
+        },
+        "sourceAuthority": {
+          "type": "string",
+          "pattern": "^synthetic-"
+        },
+        "handlingCaseId": {
+          "type": "string",
+          "pattern": "^synthetic-"
+        },
+        "transitId": {
+          "type": "string",
+          "pattern": "^synthetic-"
+        },
+        "evidenceVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cancelsStatementId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel",
+            "expect"
+          ],
+          "properties": {
+            "do": {
+              "const": "connect"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            },
+            "credential": {
+              "const": "invalid"
+            },
+            "fromSequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "peerEpoch": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "expect": {
+              "enum": [
+                "connected",
+                "authentication_failed",
+                "history_unavailable"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel"
+          ],
+          "properties": {
+            "do": {
+              "const": "disconnect"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "action",
+            "expect"
+          ],
+          "properties": {
+            "do": {
+              "const": "peer_action"
+            },
+            "action": {
+              "$ref": "#/$defs/action"
+            },
+            "expect": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "count"
+          ],
+          "properties": {
+            "do": {
+              "const": "receive"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel",
+            "request",
+            "messageId",
+            "body",
+            "expect"
+          ],
+          "properties": {
+            "do": {
+              "const": "request"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            },
+            "request": {
+              "enum": [
+                "StatementReceipt",
+                "TransferStart",
+                "ItemSnapshot",
+                "TransferStop"
+              ]
+            },
+            "messageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "body": {
+              "type": "object"
+            },
+            "expect": {
+              "type": "string",
+              "pattern": "^(Recorded|Duplicate|Conflict|Rejected)/[a-z_]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel",
+            "count",
+            "expect"
+          ],
+          "properties": {
+            "do": {
+              "const": "await_heartbeats"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "expect": {
+              "enum": [
+                "current",
+                "undelivered_statement_known"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel"
+          ],
+          "properties": {
+            "do": {
+              "const": "stop_heartbeats"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel",
+            "variant"
+          ],
+          "properties": {
+            "do": {
+              "const": "send_raw"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            },
+            "variant": {
+              "enum": [
+                "malformed_json",
+                "unknown_kind",
+                "payload_hash_mismatch",
+                "zero_length_frame",
+                "oversize_frame",
+                "wrong_channel",
+                "single_byte_fragments"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "channel",
+            "expect"
+          ],
+          "properties": {
+            "do": {
+              "const": "await_end"
+            },
+            "channel": {
+              "enum": [
+                "control",
+                "data"
+              ]
+            },
+            "expect": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do",
+            "steps"
+          ],
+          "properties": {
+            "do": {
+              "const": "concurrently"
+            },
+            "steps": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/step"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
